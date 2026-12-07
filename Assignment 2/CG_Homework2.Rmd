@@ -1658,7 +1658,7 @@ gsea_d2  <- run_gsea(ranks_d2)
 gsea_d7  <- run_gsea(ranks_d7)
 gsea_int <- run_gsea(ranks_int)
 
-# 3. Summary of significant GO (FDR <= 0.05)
+# 3. Summary: significant GO (FDR <= 0.05)
 gsea_summary <- data.frame(
   Contrast        = c("d2", "d7", "interaction"),
   Enriched_Terms  = c(nrow(as.data.frame(gsea_d2)),
@@ -1673,7 +1673,7 @@ gsea_summary <- data.frame(
 )
 print(gsea_summary)
 
-# 4. Inspect top 10 enriched pathways and leading-edge genes for d2 and d7
+# 4. top 10 enriched pathways and leading genes for d2 and d7
 cat("\n=== Top 10 GO Enriched Terms at d2 ===\n")
 print(head(as.data.frame(gsea_d2)[, c("ID", "Description", "setSize", "NES", "p.adjust", "core_enrichment")], 10))
 
@@ -1689,7 +1689,7 @@ if (nrow(as.data.frame(gsea_d2)) > 0) {
       ggplot2::ggtitle("GSEA GO - Asthmatics vs Controls at d2 (36h)")
   )
   
-  # Enrichment Score (GSEA barcode) plot for the top 3 pathways at d2
+  # GSEA barcode plot for the top 3 pathways at d2
   top3_ids <- head(as.data.frame(gsea_d2)$ID, 3)
   print(
     gseaplot2(gsea_d2, geneSetID = top3_ids,
@@ -1705,7 +1705,7 @@ if (nrow(as.data.frame(gsea_d7)) > 0) {
       ggplot2::ggtitle("GSEA GO - Asthmatics vs Controls at d7 (7 days)")
   )
   
-  # Enrichment Score (GSEA barcode) plot for the top 3 pathways at d7
+  # GSEA barcode plot for the top 3 pathways at d7
   top3_ids <- head(as.data.frame(gsea_d7)$ID, 3)
   print(
     gseaplot2(gsea_d7, geneSetID = top3_ids,
