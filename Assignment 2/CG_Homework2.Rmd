@@ -57,13 +57,6 @@ Before performing any analysis:
 - Report the number of samples for each combination of the experimental factors.
 - Identify the biological factors and their levels.
 
-Questions to address:
-
-1. What is the experimental design?
-2. Is the design balanced?
-3. What can you infer about the independence of the samples from the available metadata?
-4. Which biological hypotheses can be investigated with these data?
-5. Explain any assumptions you make.
 
 ```{r data-design}
 
@@ -189,6 +182,40 @@ stopifnot(identical(colnames(counts), rownames(meta)),
           identical(rownames(counts), as.character(genes$entrez_id)))
 
 ```
+
+This first step of the analysis consists in inspecting the raw count file and the metadata.
+
+**Raw count file:**
+
+- The first column has an empty header, that we manually identified as **Entrez Gene IDs**. This is not something stated in the instructions file, but it was determined by checking the Gene database of NCBI.
+- All values are non-negative integers, as expected for raw read counts, and there are no missing counts.
+- 3196 genes have zero counts in every sample: they carry no information and will be removed before the differential expression analysis.
+- 80 genes have no symbol and 3 symbols appear more than once, therefore gene symbols are not suitable as identifiers. For this reason, the **Entrez ID is used as the unique gene identifier**.
+- The raw count matrix contains **25966 genes** measured in **29 samples**.
+
+**Metadata:**
+
+- The table contains information (ID, GROUP and DAY) related to 29 samples (rows).
+
+The two files contain the same samples but not in the same order, for this reason before proceeding with the analysis we reorder the metadata table.
+
+From the metadata table we can extract information about the experimental factors (**disease status** and **time after infection**) as well as the number of samples for each combination of these factors. In particular, there are:
+
+- **6 controls & d2**
+- **10 controls & d7**
+- **4 asthmatics & d2**
+- **9 asthmatics & d7**
+
+Overall, the biological factors are two: the disease status (two levels, non-asthmatic and asthmatic) and time after infection (two levels, 36 hours and 7 days).
+
+Questions to address:
+
+1. What is the experimental design?
+2. Is the design balanced?
+3. What can you infer about the independence of the samples from the available metadata?
+4. Which biological hypotheses can be investigated with these data?
+5. Explain any assumptions you make.
+
 
 ## Part 2 - Exploratory data analysis and MvA plots
 
