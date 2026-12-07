@@ -69,27 +69,29 @@ Explain any assumptions you make.
 
 # Loading the data
 
-## Raw count matrix
+# Raw count matrix
 raw <- read.delim('GSE97668_RawCount.txt', header = TRUE, sep = "\t", quote = "\"",
                  comment.char = "", check.names = FALSE,
                  stringsAsFactors = FALSE)
 
-colnames(raw)[1] <- "entrez_id"
+colnames(raw)[1] <- "entrez_id"     # adding name to empty column header
 
-# Gene annotation and count matrix are kept separate
+# Separating gene annotation and count matrix
 genes  <- raw[, c("entrez_id", "symbol", "name")]
 counts <- as.matrix(raw[, !(colnames(raw) %in% c("entrez_id", "symbol", "name"))])
 rownames(counts) <- as.character(raw$entrez_id)
+# Stop if any duplicated identifiers
 stopifnot(anyDuplicated(genes$entrez_id) == 0, anyDuplicated(colnames(counts)) == 0)
 
 head(genes, 5)
 counts[1:5, 1:6]
 
-## Metadata
+# Metadata
 meta <- read.csv('Metadata.csv', stringsAsFactors = FALSE)
-stopifnot(anyDuplicated(meta$ID) == 0)
+stopifnot(anyDuplicated(meta$ID) == 0)    # stop if any duplicated identifiers
 str(meta)
 head(meta)
+stopifnot(!anyNA(meta$ID))    # stop if any ID in metadata is missing
 
 # Quality checks on the count matrix
 checks <- data.frame(
@@ -110,6 +112,7 @@ checks <- data.frame(
 )
 checks
 
+# Library sizes
 lib_size <- colSums(counts)
 summary(lib_size)
 
@@ -133,33 +136,26 @@ cat("Same order in the two files:         ", identical(colnames(counts), meta$ID
 cat("\nFirst 6 sample names in the count matrix:", head(colnames(counts), 6), "\n")
 cat("First 6 sample names in the metadata:     ", head(meta$ID, 6), "\n")
 
-# Samples present in only one of the two files (should be none)
+# Samples present in only one of the two files
 setdiff(colnames(counts), meta$ID)
 setdiff(meta$ID, colnames(counts))
 
 # Reorder the metadata so that row i of meta describes column i of counts
 meta <- meta[match(colnames(counts), meta$ID), ]
-rownames(meta) <- meta$ID     # sostituisce contatore riga numerico con ID ma non so se necessario
-
-# This check must pass before any further analysis
-stopifnot(identical(colnames(counts), rownames(meta)), !anyNA(meta$ID))
+rownames(meta) <- meta$ID     # numeric row counter replaced by ID
 cat("\nAfter matching, same order:", identical(colnames(counts), meta$ID), "\n")
 
-
-## Experimental factors as R factors
+# Experimental factors as R factors
 meta$GROUP <- factor(meta$GROUP, levels = c("Controls", "Asthmatics"))
 meta$DAY   <- factor(meta$DAY,   levels = c("d2", "d7"))
 
-# One label per combination of the two factors (useful for plots)
+# One label per combination of the two factors (for future plots)
 meta$CONDITION <- factor(paste(meta$GROUP, meta$DAY, sep = "_"),
                          levels = c("Controls_d2", "Controls_d7",
                                     "Asthmatics_d2", "Asthmatics_d7"))
 str(meta)
 
-
-# Experimental design
-
-## Samples per combination of factors
+# Samples per combination of factors
 design_tab <- table(Group = meta$GROUP, Day = meta$DAY)
 addmargins(design_tab)
 
@@ -179,12 +175,7 @@ cat("Largest cell: ", names(which.max(n_cell)), "with n =", max(n_cell), "\n")
 # Sample IDs in each cell
 split(meta$ID, meta$CONDITION)
 
-# IDs run from GKH1 to GKH33 with some numbers missing
-all_ids <- paste0("GKH", 1:33)
-setdiff(all_ids, meta$ID)
-
-
-# Last match check before moving to part 2
+# Check: data from the two files must be matched
 stopifnot(identical(colnames(counts), rownames(meta)),
           identical(rownames(counts), as.character(genes$entrez_id)))
 
@@ -251,7 +242,7 @@ Generate appropriate plots and comment on differences among samples.
 
 ```{r raw-counts}
 
-# Exploratory data analysis and MvA plots
+# Exploratory data analysis
 
 # One colour per experimental condition (used in all the plots of this part)
 cond_cols   <- c(Controls_d2 = "lightskyblue", Controls_d7 = "steelblue4",
@@ -260,7 +251,7 @@ sample_cols <- cond_cols[as.character(meta$CONDITION)]
 
 
 # 2.1 Explore the raw counts ##################################################################
-## Library sizes (total number of reads assigned to genes in each sample)
+# Library sizes (total number of reads assigned to genes in each sample)
 lib_size <- colSums(counts)
 
 lib_tab <- data.frame(sample         = colnames(counts),
@@ -271,10 +262,17 @@ lib_tab <- data.frame(sample         = colnames(counts),
                       row.names = NULL)
 lib_tab
 
+# Summary of library sizes (in millions of reads)
 summary(lib_size / 1e6)
+# Reordered table to find samples with largest library sizes
+lib_tab[order(lib_tab$lib_size_M, decreasing = TRUE), ][1:5, ]
+# Reordered table to find samples with smallest library sizes
+lib_tab[order(lib_tab$lib_size_M, decreasing = FALSE), ][1:5, ]
+
 max(lib_size) / min(lib_size)                      # fold difference between largest and smallest library
 tapply(lib_size / 1e6, meta$CONDITION, mean)       # mean library size (millions) per condition
 
+# Bar plot of the library size per sample
 par(mar = c(5, 4.5, 3, 1))
 barplot(lib_size / 1e6, col = sample_cols, names.arg = colnames(counts), las = 2, cex.names = 0.7,
         ylim = c(0, max(lib_size / 1e6) * 1.25),
@@ -282,14 +280,20 @@ barplot(lib_size / 1e6, col = sample_cols, names.arg = colnames(counts), las = 2
 abline(h = median(lib_size) / 1e6, lty = 2)
 legend("topright", legend = names(cond_cols), fill = cond_cols, cex = 0.7, bty = "n", ncol = 2)
 
+# Summary number of detected genes and percentage of zero counts
+summary(lib_tab$detected_genes)
+summary(lib_tab$pct_zeros)
+# Reordered table to find samples with highest percentage of zero counts
+lib_tab[order(lib_tab$pct_zeros, decreasing = TRUE), ][1:5, ]
+
 ## Distribution of the counts
 # Counts span several orders of magnitude, so we plot log2(count + 1).
-# For these descriptive plots we leave out the genes with zero counts in all samples;
-# this is NOT the filtering used for the differential expression analysis (Part 4).
+# For these descriptive plots we LEAVE OUT the genes with zero counts in ALL samples;
+
 # Expressed genes with at least one zero count
 expressed  <- rowSums(counts) > 0
 sum(expressed)  # number of expressed genes
-sum(rowSums(counts[expressed, ] == 0) > 0)  # number of expressed genes with at least one zero count
+sum(rowSums(counts[expressed, ] == 0) > 0)  # number of expressed genes with at least one ZERO count
 log_counts <- log2(counts + 1)
 
 # Boxplots of log2(count + 1) per sample
@@ -299,11 +303,11 @@ boxplot(log_counts[expressed, ], col = sample_cols, las = 2, cex.axis = 0.7, out
 abline(h = 0, col = "red", lty = 2)
 legend("top", legend = names(cond_cols), fill = cond_cols, cex = 0.7, bty = "n", ncol = 4)
 
-# Relative log expression (RLE): 
+# Relative log expression (RLE) boxplots 
 # If most genes are not differentially expressed, each box should be centred on 0.
 med_gene <- apply(counts[expressed, ], 1, median)              # median of the raw counts, per gene
 sum(med_gene == 0)  # number of expressed genes with median count equal to 0
-rle_mat      <- log_counts[expressed, ] - log2(med_gene + 1)
+rle_mat <- log_counts[expressed, ] - log2(med_gene + 1)
 par(mar = c(5, 4.5, 3, 1))
 boxplot(rle_mat, col = sample_cols, las = 2, cex.axis = 0.7, outline = FALSE,
         ylab = "Relative log expression (RLE)", main = "RLE of the raw counts")
@@ -356,18 +360,17 @@ Questions:
 
 # MvAplot(exprData, pdffilename, pcolor = "black", lcolor = "red")
 #
-# exprData     gene-by-sample numeric matrix on the LINEAR scale (raw or normalised counts,
-#              NOT log-transformed values). Genes in rows, samples in columns.
+# exprData     gene-by-sample numeric matrix on the LINEAR scale (raw or normalised counts)
 # pdffilename  name of the PDF file to create
 # pcolor       colour of the points
 # lcolor       colour of the horizontal line M = 0
 #
 # For every sample k = 2, ..., n the function plots M against A, where the reference
 # is sample 1 (first column of exprData):
-#     M = log2(x_k + 1) - log2(x_ref + 1)          M > 0: higher in sample k than in the reference
-#     A = ( log2(x_k + 1) + log2(x_ref + 1) ) / 2  average log expression of the gene
+# M = log2(x_k + 1) - log2(x_ref + 1)             (M > 0: higher in sample k than in the reference)
+# A = ( log2(x_k + 1) + log2(x_ref + 1) ) / 2     Average log expression of the gene
 # Zero counts: 1 is added to every value before the log, so that the log is always defined.
-# Genes with zero counts in BOTH the reference and sample k are left out of that plot
+# Genes with zero counts in BOTH the reference and sample k are LEFT OUT of that plot
 # (they give M = 0 and A = 0 and carry no information).
 # The PDF is A4 portrait, two plots per page, with common axis limits in all plots
 # so that samples can be compared with each other. Points are drawn with pch = ".".
@@ -376,7 +379,7 @@ Questions:
 
 MvAplot <- function(exprData, pdffilename, pcolor = "black", lcolor = "red") {
   
-  # ---- input checks
+  # Input checks
   exprData <- as.matrix(exprData)
   if (!is.numeric(exprData))
     stop("exprData must be a numeric matrix (genes x samples)")
@@ -391,23 +394,23 @@ MvAplot <- function(exprData, pdffilename, pcolor = "black", lcolor = "red") {
   if (is.null(colnames(exprData)))
     colnames(exprData) <- paste0("sample", seq_len(ncol(exprData)))
   
-  # ---- log2 transformation with pseudocount 1
+  # log2 transformation with pseudocount = 1
   logx     <- log2(exprData + 1)
   ref_name <- colnames(exprData)[1]
   samples  <- 2:ncol(exprData)        # sample 1 is the reference
   
-  # ---- M and A for all samples (genes x samples)
+  # Computing M and A for all samples (genes x samples)
   M <- logx[, samples, drop = FALSE] - logx[, 1]
   A <- (logx[, samples, drop = FALSE] + logx[, 1]) / 2
   
-  # ---- genes plotted: not zero in both the reference and the sample
+  # Genes kept for plotting: not zero in both the reference and the sample
   keep <- exprData[, samples, drop = FALSE] > 0 | exprData[, 1] > 0
 
-  # ---- common axis limits (M limits symmetric around 0)
+  # Common axis limits (M limits symmetric around 0)
   xlim <- range(A[keep])
   ylim <- c(-1, 1) * max(abs(M[keep]))
   
-  # ---- one page = two plots
+  # one page = two plots
   pdf(pdffilename, width = 8.27, height = 11.69)
   on.exit(dev.off())
   par(mfrow = c(2, 1), mar = c(4.5, 4.5, 4, 1))
@@ -434,32 +437,33 @@ MvAplot <- function(exprData, pdffilename, pcolor = "black", lcolor = "red") {
 }
 
 
-## Use the function on the original (raw) data
-# "Sample 1" is the FIRST COLUMN of the count matrix. In this file it is GKH10, not GKH1
-# (the columns of the count file are not sorted by sample number).
+## Using the function on the original (raw) data
+# "Sample 1" is the FIRST COLUMN of the count matrix. In our analysis it is GKH10
 
 colnames(counts)[1]
-mva_raw <- MvAplot(counts, "MvA_raw_counts.pdf")      # creates the PDF in the working directory
+mva_raw <- MvAplot(counts, "MvA_raw_counts.pdf")      
 mva_raw
 
 # Samples with the largest shift of the cloud of points away from M = 0
 mva_raw[order(abs(mva_raw$median_M), decreasing = TRUE), ][1:5, ]
 
+# Summary of median M values
+summary(mva_raw$median_M)
 
 ## Preview of two MvA plots in the report 
-# the sample with the largest shift and the one closest to M = 0
+# The sample with the largest shift and the one closest to M = 0
 preview <- c(mva_raw$sample[which.max(abs(mva_raw$median_M))],
              mva_raw$sample[which.min(abs(mva_raw$median_M))])
 
 x_ref <- log2(counts[, 1] + 1)
-x_s   <- log2(counts[, preview] + 1)          # genes x 2 matrix (the two preview samples)
-A     <- (x_s + x_ref) / 2                    # x_ref is recycled down the columns
+x_s   <- log2(counts[, preview] + 1)          # genesx2 matrix (the two preview samples)
+A     <- (x_s + x_ref) / 2                    
 M     <- x_s - x_ref
-keep  <- counts[, preview] > 0 | counts[, 1] > 0
+# Keeping genes with at least one count in preview sample or reference
+keep  <- counts[, preview] > 0 | counts[, 1] > 0    
 
 xlim <- range(A[keep])
 ylim <- c(-1, 1) * max(abs(M[keep]))
-
 par(mfrow = c(1, 2), mar = c(4.5, 4.8, 3, 1))
 for (k in seq_along(preview)) {
   ok <- keep[, k]
@@ -478,7 +482,7 @@ The implemented MvAplot function generates a multipage PDF containing an MvA plo
 
 After using the function to explore the original data, the PDF MvA_raw_counts.pdf is obtained. It contains 28 plots (one for each sample except the reference GKH10), with between 19,237 and 20,389 genes in each plot. 
 
-The median of M ranges from -0.59 (GKH1) to 0.38 (GKH8), around a median value of 0.20 . The shift is related to the difference in library size with the reference. Besides the shift, the plots show a funnel shape, with a larger spread at low A, and diagonal bands on the left of each plot. The bands are made by genes with very few reads: with integer counts and the added 1, the possible values of M and A at low counts are few and discrete.
+The median of M ranges from -0.59 (GKH1) to 0.38 (GKH8), around a median value of 0.20. Besides the shift, the plots show a funnel shape, with a larger spread at low A, and diagonal bands on the left of each plot. The bands are made by genes with very few reads: with integer counts and the added 1, the possible values of M and A at low counts are few and discrete.
 
 Questions:
 
