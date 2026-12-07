@@ -1607,6 +1607,111 @@ Starting from a ranked list of genes:
 - Discuss at least two biologically interesting gene sets and the genes contributing to their enrichment.
 
 ```{r functional-enrichment}
+library(clusterProfiler)
+library(org.Hs.eg.db)
+library(enrichplot)
+
+# 1. ranking statistic: sign(log2FC) * -log10(raw PValue)
+make_ranked_genes <- function(tt) {
+  
+  # take p-values at .Machine$double.xmin to avoid -log10(0) = Inf
+  ranks <- sign(tt$logFC) * -log10(pmax(tt$PValue, .Machine$double.xmin))
+  names(ranks) <- as.character(tt$EntrezID)
+  
+  # remove  NAs, non-finite values, or duplicated Entrez IDs
+  ranks <- ranks[!is.na(ranks) & is.finite(ranks) & !is.na(names(ranks))]
+  ranks <- ranks[!duplicated(names(ranks))]
+  
+  sort(ranks, decreasing = TRUE)
+}
+
+ranks_d2  <- make_ranked_genes(de_res[["d2"]])
+ranks_d7  <- make_ranked_genes(de_res[["d7"]])
+ranks_int <- make_ranked_genes(de_res[["interaction"]])
+
+# top upregulated and top downregulated ranked genes at d7
+head(ranks_d7, 5)
+tail(ranks_d7, 5)
+
+# 2. GSEA for each group
+run_gsea <- function(ranked_vec, seed = 42) {
+  set.seed(seed)
+  res <- gseGO(
+    geneList      = ranked_vec,
+    OrgDb         = org.Hs.eg.db,
+    ont           = "ALL",
+    keyType       = "ENTREZID",
+    minGSSize     = 15,
+    maxGSSize     = 500,
+    pvalueCutoff  = 0.05,
+    pAdjustMethod = "BH",
+    verbose       = FALSE
+  )
+  # convert Entrez IDs to gene symbols
+  if (!is.null(res) && nrow(as.data.frame(res)) > 0) {
+    res <- setReadable(res, OrgDb = org.Hs.eg.db, keyType = "ENTREZID")
+  }
+  res
+}
+
+gsea_d2  <- run_gsea(ranks_d2)
+gsea_d7  <- run_gsea(ranks_d7)
+gsea_int <- run_gsea(ranks_int)
+
+# 3. Summary of significant GO (FDR <= 0.05)
+gsea_summary <- data.frame(
+  Contrast        = c("d2", "d7", "interaction"),
+  Enriched_Terms  = c(nrow(as.data.frame(gsea_d2)),
+                      nrow(as.data.frame(gsea_d7)),
+                      nrow(as.data.frame(gsea_int))),
+  Activated_NES_pos = c(sum(as.data.frame(gsea_d2)$NES > 0),
+                        sum(as.data.frame(gsea_d7)$NES > 0),
+                        sum(as.data.frame(gsea_int)$NES > 0)),
+  Suppressed_NES_neg = c(sum(as.data.frame(gsea_d2)$NES < 0),
+                         sum(as.data.frame(gsea_d7)$NES < 0),
+                         sum(as.data.frame(gsea_int)$NES < 0))
+)
+print(gsea_summary)
+
+# 4. Inspect top 10 enriched pathways and leading-edge genes for d2 and d7
+cat("\n=== Top 10 GO Enriched Terms at d2 ===\n")
+print(head(as.data.frame(gsea_d2)[, c("ID", "Description", "setSize", "NES", "p.adjust", "core_enrichment")], 10))
+
+cat("\n=== Top 10 GO Enriched Terms at d7 ===\n")
+print(head(as.data.frame(gsea_d7)[, c("ID", "Description", "setSize", "NES", "p.adjust", "core_enrichment")], 10))
+
+# 5. Visualizations
+# Dotplot of top + vs - GO pathways at d2
+if (nrow(as.data.frame(gsea_d2)) > 0) {
+  print(
+    dotplot(gsea_d2, showCategory = 10, split = ".sign") +
+      ggplot2::facet_grid(. ~ .sign) +
+      ggplot2::ggtitle("GSEA GO - Asthmatics vs Controls at d2 (36h)")
+  )
+  
+  # Enrichment Score (GSEA barcode) plot for the top 3 pathways at d2
+  top3_ids <- head(as.data.frame(gsea_d2)$ID, 3)
+  print(
+    gseaplot2(gsea_d2, geneSetID = top3_ids,
+              title = "Top 3 Enriched GO Pathways at d2 ")
+  )
+}
+
+# Dotplot of top + vs - GO pathways at d7
+if (nrow(as.data.frame(gsea_d7)) > 0) {
+  print(
+    dotplot(gsea_d7, showCategory = 10, split = ".sign") +
+      ggplot2::facet_grid(. ~ .sign) +
+      ggplot2::ggtitle("GSEA GO - Asthmatics vs Controls at d7 (7 days)")
+  )
+  
+  # Enrichment Score (GSEA barcode) plot for the top 3 pathways at d7
+  top3_ids <- head(as.data.frame(gsea_d7)$ID, 3)
+  print(
+    gseaplot2(gsea_d7, geneSetID = top3_ids,
+              title = "Top 3 Enriched GO Pathways at d7")
+  )
+}
 
 ```
 
