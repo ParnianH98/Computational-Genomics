@@ -57,6 +57,13 @@ Before performing any analysis:
 - Report the number of samples for each combination of the experimental factors.
 - Identify the biological factors and their levels.
 
+Questions to address:
+
+1. What is the experimental design?
+2. Is the design balanced?
+3. What can you infer about the independence of the samples from the available metadata?
+4. Which biological hypotheses can be investigated with these data?
+Explain any assumptions you make.
 
 ```{r data-design}
 
@@ -211,10 +218,25 @@ Overall, the biological factors are two: the disease status (two levels, non-ast
 Questions to address:
 
 1. What is the experimental design?
+
+It is a **2 x 2 factorial design**: two fixed, categorical factors (disease status and time after infection) that are fully crossed, giving four groups. The response is the expression of each gene, measured as RNA-seq read counts. All samples were collected after infection (d2 and d7): the dataset contains no uninfected or baseline sample. “Controls” therefore means non-asthmatic subjects who were also infected.
+
 2. Is the design balanced?
+
+No, the design is not balanced. The four groups contain 6, 10, 4 and 9 samples; a balanced design would have the same number in every group. d7 has more samples than d2 in both groups, and the smallest group is Asthmatics d2 (n = 4). 
+
 3. What can you infer about the independence of the samples from the available metadata?
+
+The metadata have one row per sample and **no column identifying the subject**. All 29 sample IDs are unique, and each ID appears in exactly one group, so no ID is observed at both d2 and d7. From the metadata alone **we cannot prove that the samples come from different individuals**. The original study sampled nasal epithelium from asthmatic and non-asthmatic subjects at several time points around the infection, suggesting that repeated measurements on the same individual could have been possible. If the same individuals contributed to both d2 and d7, the samples would be correlated. This would represent a limitation in our study. 
+In addition, the metadata do not contain information on batch, sex, age or sequencing run, so confounding cannot be assessed from them.
+Considering the missing information, we **assume that the 29 samples available are independent (each one comes from a different subject)**.
+
 4. Which biological hypotheses can be investigated with these data?
-5. Explain any assumptions you make.
+
+-	**Group effect at d2**: is the expression of a gene different between asthmatics and controls 36 hours after infection? 
+-	**Group effect at d7**: the same comparison 7 days after infection.
+-	**Time effect within each group**: does expression change between d2 and d7 in controls and in asthmatics?
+-	**Interaction**: does the difference between asthmatics and controls change between d2 and d7? 
 
 
 ## Part 2 - Exploratory data analysis and MvA plots
@@ -292,6 +314,17 @@ legend("bottomright", legend = names(cond_cols), fill = cond_cols, cex = 0.7, bt
 round(sort(apply(rle_mat, 2, median)), 2)
 
 ```
+
+Subsequently, from the examination of library sizes we find that library sizes range from 13.25 million reads (GKH1) to 25.16 million reads (GKH8), around a median of 20.28 million. 
+
+In particular, the mean library size of the four groups under study is similar (18.7 to 21.4 million). 
+
+The number of detected genes (at least one read) per sample ranges from 15,447 to 19,534, and the percentage of zero counts from 24.8% to 40.5% (median 28.4%). Two samples stand out for a high fraction of zeros: GKH1 (40.5%) and GKH25 (38.1%). 
+
+To investigate the count distribution across samples, the distributions are shown on the log2(count + 1) scale because counts lie on a very wide range. The added 1 is needed because zeros are frequent: 8,832 of the 22,770 (expressed) genes with at least one read across all samples still have a zero in some sample, and 4,500 of them have a median count of zero. **The genes with zero counts in all samples were left out of these descriptive plots.** The boxplots have a very similar overall shape in all samples. The ones of GKH1 and GKH25 show a larger interval of values towards 0, coherent with their percentage of zero counts.
+
+We then compute and plot the relative log expression (RLE), to further inspect differences across distributions: for each gene, the log median across samples is removed, so that if most genes are not differentially expressed the box of each sample should be centred on 0. This is true for most samples, but GKH1 (median RLE = -0.5) and GKH16 (median RLE = -0.37) are clearly shifted downwards, while a few samples (GKH18, GKH8, GKH15, GKH22) show a small shift upwards (median RLE from 0.13 to 0.16). In conclusion, the raw counts are not comparable between samples. 
+
 
 ### 2.2 Implement MvA plots by yourself
 
@@ -440,6 +473,31 @@ for (k in seq_along(preview)) {
 par(mfrow = c(1, 1))
 
 ```
+
+The implemented MvAplot function generates a multipage PDF containing an MvA plot for each sample compared with a reference sample, corresponding to the first column of the input gene-by-sample numerical expression matrix. In addition, it returns, invisibly, a table with the number of genes plotted and the median M of each sample. Genes with zero counts in both the samples considered are excluded from the computation.  
+
+After using the function to explore the original data, the PDF MvA_raw_counts.pdf is obtained. It contains 28 plots (one for each sample except the reference GKH10), with between 19,237 and 20,389 genes in each plot. 
+
+The median of M ranges from -0.59 (GKH1) to 0.38 (GKH8), around a median value of 0.20 . The shift is related to the difference in library size with the reference. Besides the shift, the plots show a funnel shape, with a larger spread at low A, and diagonal bands on the left of each plot. The bands are made by genes with very few reads: with integer counts and the added 1, the possible values of M and A at low counts are few and discrete.
+
+Questions:
+
+1. What do M and A represent?
+
+For each gene, M is the log-ratio between its expression in the sample and in the reference, and A is the average of the two log expression values (relative abundance of the gene). The MvA plot shows the log-ratio as a function of the abundance.
+
+2. What does a systematic shift away from M = 0 indicate?
+
+If most genes are not differentially expressed between two samples, the cloud of points should be centred on M = 0. A shift of the whole cloud means that the ratio between the two samples is not 1 for the non-differentially expressed gene, so the two samples could be measured on different scales. This shift is a technical effect of depth and composition, not a biological change, and it is what normalisation has to estimate and remove. 
+
+3. Why can some samples have very different MvA patterns?
+
+There are different possible reasons why some samples can have very different MvA patterns. First, the samples differ in sequencing depth, which shifts the cloud up or down. For example: GKH1, one of the smallest libraries, has the most negative shift and GKH8, one of the largest libraries, the most positive. Second, the composition of the libraries can differ: a few highly expressed genes can take a large share of the reads and make all the other genes look lower. Third, the number of low counts and zeros differs between samples, which changes the shape of the cloud at low A. Finally, a few genes can be truly differentially expressed, but they cannot explain a shift of the whole cloud.
+
+4. What limitations arise when comparing raw counts?
+
+Raw counts depend on the sequencing depth and on the composition of each library, so the same expression level gives different counts in different samples. They are also discrete, with many zeros, and their variance grows with the mean, faster than expected under a Poisson model (better described by a negative binomial distribution), so the log-ratios at low counts are very noisy. To take the logarithm a pseudocount must be added, which is a compromise: it makes M and A defined for all genes, but it compresses the log-ratios of lowly expressed genes towards zero and creates the discrete bands seen at low A. In addition, counts depend on the length of the gene, so they can be compared between samples for the same gene but not between different genes of the same sample. In conclusion, normalising only by library size is not enough when the composition differs between samples. 
+
 
 ## Part 3 - TMM normalization
 
