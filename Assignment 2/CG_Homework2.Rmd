@@ -8,13 +8,13 @@ author:
 - "Zoe Gnoato - 2198888"
 subtitle: Group homework — instructions and report framework
 output:
+  pdf_document:
+    toc: true
+    toc_depth: '3'
   html_document:
     toc: true
     toc_depth: 3
     df_print: paged
-  pdf_document:
-    toc: true
-    toc_depth: '3'
 ---
 
 ```{r setup, include=FALSE}
@@ -1165,8 +1165,7 @@ Combining trimming and weighting provides a more robust estimate of the
 systematic differences between samples.
 
 
-### 4. What differences do you observe between the MvA plots before and after 
-# normalization?
+### 4. What differences do you observe between the MvA plots before and after normalization?
 
 Before normalization, several MvA plots show a systematic shift of the M-values 
 above or below the horizontal line at M = 0. After TMM normalization, the 
@@ -1263,6 +1262,73 @@ Explain your choice of design matrix and identify the biological meaning of its 
 Formulate the null and alternative hypotheses corresponding to the comparisons you intend to perform.
 
 ```{r edger-design}
+# Use edgeR to investigate the effects of the experimental conditions on gene expression.
+
+# Choice of the design matrix. The experiment is a 2 x 2 factorial design: GROUP (Controls,
+# Asthmatics) x DAY (d2, d7). Both factors are needed because the question is how the asthma
+# effect changes in time. As in the course laboratory, the two factors are combined into one
+# factor with four groups (meta$CONDITION) and the model has no intercept (~ 0
+# + CONDITION): there is one column per group and each coefficient is the mean log-expression of
+# that group, so every comparison of interest is a simple contrast written with makeContrasts.
+# This is equivalent to the factorial model ~ GROUP * DAY: same fitted values and same tests, only the meaning of the coefficients
+# differs (with an intercept and dummy variables the intercept would be "Controls at d2" and the
+# interaction would be a separate coefficient, harder to read).
+
+# We assume that the 29 samples are independent.
+
+
+
+library(edgeR)
+
+# Remove only the genes with zero counts in all samples (copies: counts and genes are not modified)
+all_zero <- rowSums(counts) == 0
+cat("Genes removed:", sum(all_zero), "| genes kept:", sum(!all_zero), "\n")
+counts4 <- counts[!all_zero, ]
+genes4  <- genes[!all_zero, ]
+
+# Gene annotation for the DGEList (same row names, the Entrez IDs, as the count matrix)
+gene_annot <- genes4[, c("symbol", "name")]
+rownames(gene_annot) <- rownames(counts4)
+stopifnot(identical(rownames(counts4), as.character(genes4$entrez_id)))
+
+# One factor with four groups (meta$CONDITION) and no intercept
+design4 <- model.matrix(~ 0 + CONDITION, data = meta)
+colnames(design4) <- levels(meta$CONDITION)   # Controls_d2, Controls_d7, Asthmatics_d2, Asthmatics_d7
+rownames(design4) <- rownames(meta)
+design4
+
+# Contrasts
+con4 <- makeContrasts(
+  d2          = Asthmatics_d2 - Controls_d2,
+  d7          = Asthmatics_d7 - Controls_d7,
+  interaction = (Asthmatics_d7 - Controls_d7) - (Asthmatics_d2 - Controls_d2),
+  levels = design4)
+con4
+
+
+# Biological meaning of the design columns (each is the mean log-expression of the group):
+
+# | Column | Group |
+# | Controls_d2 | non-asthmatic subjects, 36 h after infection |
+# | Controls_d7 | non-asthmatic subjects, 7 days after infection |
+# | Asthmatics_d2 | asthmatic subjects, 36 h after infection |
+# | Asthmatics_d7 | asthmatic subjects, 7 days after infection |
+
+# Hypotheses (one two-sided test per gene; a positive log2 fold change means higher expression in
+# asthmatic subjects):
+
+#Il test è per gene, si usa quindi la correzione BH (FDR).
+#Rifiutare H0 per Q1 o Q2 significa che c'è evidenza di una differenza di espressione a quel tempo. 
+#Per Q3, rifiutare H0 significa che la differenza tra asmatici e controlli cambia nel tempo (tra d2 e d7).
+
+# | Question | Contrast | $H_0$ | 
+# | Q1. Asthmatics vs controls at d2 | Asthmatics_d2 - Controls_d2 | non c'è differenza
+# | Q2. Asthmatics vs controls at d7 | Asthmatics_d7 - Controls_d7 | non c'è differenza
+# | Q3. Interaction | (Asthmatics_d7 - Controls_d7) - (Asthmatics_d2 - Controls_d2) | the asthmatic-vs-control difference is the same at d2 and d7 
+
+# For Q3 a positive log2 fold change means that the asthmatic-vs-control difference is larger at
+# d7 than at d2.
+
 
 ```
 
@@ -1277,8 +1343,8 @@ Perform analyses addressing the following questions:
 For each analysis:
 
 - Report the number of genes tested.
-- Calculate raw p-values and Benjamini–Hochberg adjusted p-values.
-- Report the number of significant genes using FDR ≤ 0.05.
+- Calculate raw p-values and Benjamini Hochberg adjusted p-values.
+- Report the number of significant genes using FDR <= 0.05.
 - Report log2 fold changes. Do you know what log2 fold changes are?
 - Identify the most relevant differentially expressed genes.
 - Generate suitable plots to summarize the results.
@@ -1291,7 +1357,138 @@ Questions:
 4. What assumptions and limitations should be considered when interpreting the results?
 
 ```{r edger-tests}
+# Gene filtering, normalization and dispersion. Genes with very low counts carry no information
+# for testing and only increase the number of tests, so filterByExpr keeps the genes with enough
+# counts in enough samples (it uses the size of the smallest group of the design). The genes
+# retained are the genes tested (and will be the background universe for Part 5). The scaling
+# factors are computed by edgeR's calcNormFactors (TMM) and compared below with the factors
+# implemented by hand in Part 3. The dispersion $\phi$ is estimated in three steps as in the
+# laboratory: common, trended (function of the mean expression) and gene-wise (tagwise).
 
+
+# >>> code chunk: edger-fit
+dge4 <- DGEList(counts = counts4, genes = gene_annot)    # raw counts, as required by edgeR
+
+# keep4 <- filterByExpr(dge4, design4)
+# dge4  <- dge4[keep4, , keep.lib.sizes = FALSE]
+# cat("Genes in the count matrix:", length(keep4),
+#     "\nGenes tested (kept by filterByExpr):", nrow(dge4),
+#     "\nGenes removed:", sum(!keep4), "\n")
+
+dge4 <- calcNormFactors(dge4)        # TMM scaling factors
+dge4$samples                         # group, library size and normalization factor of each sample
+
+dge4 <- estimateGLMCommonDisp(dge4, design4, verbose = TRUE)   # phi common to all genes
+dge4 <- estimateGLMTrendedDisp(dge4, design4)                  # phi as a function of the mean
+dge4 <- estimateGLMTagwiseDisp(dge4, design4)                  # gene-specific phi
+plotBCV(dge4, main = "Biological coefficient of variation")
+
+fit4 <- glmFit(dge4, design4)        # NB GLM on raw counts (library size and TMM as offsets)
+
+
+# Tests. For each contrast we use the likelihood ratio test (glmLRT) and topTags with Benjamini-
+# Hochberg correction: with thousands of genes tested, the raw p-values would give many false
+# positives, while the false discovery rate (FDR) controls the expected proportion of false
+# positives among the genes called significant.
+
+get_de <- function(contrast_name) {
+  lrt <- glmLRT(fit4, contrast = con4[, contrast_name])
+  tt  <- topTags(lrt, n = Inf, adjust.method = "BH", sort.by = "PValue")$table
+  tt$EntrezID <- rownames(tt)      # needed for the enrichment analysis (Part 5)
+  tt
+}
+de_res <- sapply(colnames(con4), get_de, simplify = FALSE)   # list: d2, d7, interaction
+
+de_summary <- do.call(rbind, lapply(names(de_res), function(cn) {
+  tt <- de_res[[cn]]
+  data.frame(Analysis         = cn,
+             Genes_tested     = nrow(tt),
+             Raw_p_le_0.05    = sum(tt$PValue <= 0.05),
+             FDR_le_0.05      = sum(tt$FDR <= 0.05),
+             Higher_in_asthma = sum(tt$FDR <= 0.05 & tt$logFC > 0),
+             Lower_in_asthma  = sum(tt$FDR <= 0.05 & tt$logFC < 0))
+}))
+rownames(de_summary) <- de_summary$Analysis
+de_summary
+
+
+# Segnale modesto. 
+# Pochi geni sopravvivono alla correzione, soprattutto a d2 (32) e per l'interazione (1).
+# d7 ha più geni di d2 (91 contro 32), ma questo non dimostra che l'effetto sia più forte a d7: 
+# a d7 i gruppi sono più grandi quindi c'è più potenza. .
+# Il gene dell'interazione ha segno negativo: la differenza asmatici-controlli è più bassa a d7 che a d2 
+
+
+
+#*****
+#Con pochi campioni (caso nostro) il test fatto sopra di likelihood potrebbe dare problemi.
+# Qui viene usato quasi-likelihood F test (glmQLFit + glmQLFTest), 
+# che tiene conto dell'incertezza nella stima della dispersione ed è più prudente
+# Sensitivity analysis: quasi-likelihood F test (quasi-likelihood pipeline)
+dge_ql <- estimateDisp(dge4, design4)          # dispersions for the QL pipeline
+fit_ql <- glmQLFit(dge_ql, design4)
+ql_res <- sapply(colnames(con4), function(cn)
+  topTags(glmQLFTest(fit_ql, contrast = con4[, cn]), n = Inf)$table, simplify = FALSE)
+sapply(ql_res, function(tt) sum(tt$FDR <= 0.05))   # significant genes with the QL test
+sapply(de_res,  function(tt) sum(tt$FDR <= 0.05))  # significant genes with the LRT
+
+# Le conclusioni qualitative sono le stesse (pochi geni per tempo, nessuna evidenza forte di interazione), 
+# ma il numero di geni significativi a d7 scende da 91 a 61.
+#*****
+
+
+
+# (printed numbers)
+cat("Significant genes at FDR <= 0.05:  d2 =", de_summary["d2","FDR_le_0.05"],
+    " | d7 =", de_summary["d7","FDR_le_0.05"],
+    " | interaction =", de_summary["interaction","FDR_le_0.05"],
+    " | genes tested =", de_summary["d2","Genes_tested"], "\n")
+# interaction refers to the sign of the difference between the two log2 fold changes 
+# (base-2 logarithm of the ratio between the normalized mean expression in the two conditions 
+# of a contrast: log2(mean_A / mean_B). A value of +1 means a two-fold increase
+
+# Most relevant genes. We consider relevant the genes with strong evidence (small FDR) and a
+# sizeable effect (large absolute log2FC). For each analysis the first table lists the 15 genes
+# with the smallest p-value and the second the 10 significant genes (FDR <= 0.05) with the largest
+# |log2FC|.
+
+
+for (cn in names(de_res)) {
+  tt <- de_res[[cn]]
+  cat("\n=== Top 15 genes by p-value:", cn, "===\n")
+  print(head(tt[, c("symbol",  "logFC", "logCPM", "PValue", "FDR")], 15))
+}
+
+
+# The most relevant genes are those with the smallest adjusted p-value 
+# (strongest evidence of differential expression); the log2 fold change gives 
+# the size and direction of the effect, and the average expression (logCPM) shows 
+# how reliable the estimate is.
+
+
+# Plots. 
+# For each analysis: MD plot (log fold change vs average expression; red = FDR <= 0.05),
+# volcano plot (effect size vs significance) and histogram of the raw p-values (a flat histogram
+# means mostly null genes). (probabile tolgo vulcano)
+
+for (cn in names(de_res)) {
+  tt  <- de_res[[cn]]
+  pcl <- ifelse(tt$FDR <= 0.05, "red", "grey60")
+  par(mfrow = c(1, 3))
+  
+  plot(tt$logCPM, tt$logFC, pch = 16, cex = 0.4, col = pcl,
+       xlab = "Average log2 CPM", ylab = "log2 fold change", main = paste("MD plot -", cn))
+  abline(h = 0, lty = 2)
+  
+  plot(tt$logFC, -log10(tt$PValue), pch = 16, cex = 0.4, col = pcl,
+       xlab = "log2 fold change", ylab = "-log10(raw p-value)", main = paste("Volcano plot -", cn))
+  top8 <- head(tt, 8)
+  text(top8$logFC, -log10(top8$PValue), top8$symbol, pos = 3, cex = 0.6)
+  
+  hist(tt$PValue, breaks = 40, col = "steelblue", border = "white",
+       xlab = "raw p-value", main = paste("p-value histogram -", cn))
+  par(mfrow = c(1, 1))
+}
 ```
 
 ## Part 5 - Functional annotation and enrichment analysis
@@ -1378,7 +1575,7 @@ If you believe an additional package is necessary, please discuss it with me bef
 
 ## Use of AI tools
 
-<!-- Add your group’s AI-use statement here before submission. -->
+<!-- Add your groups AI-use statement here before submission. -->
 
 You may use AI tools to support your learning, for example to understand unfamiliar R commands, clarify concepts, or help identify and correct errors in your code.
 
