@@ -325,7 +325,7 @@ In particular, the mean library size of the four groups under study is similar (
 
 The number of detected genes (at least one read) per sample ranges from 15,447 to 19,534, and the percentage of zero counts from 24.8% to 40.5% (median 28.4%). Two samples stand out for a high fraction of zeros: GKH1 (40.5%) and GKH25 (38.1%). 
 
-To investigate the count distribution across samples, the distributions are shown on the log2(count + 1) scale because counts lie on a very wide range. The added 1 is needed because zeros are frequent: 8,832 of the 22,770 (expressed) genes with at least one read across all samples still have a zero in some sample, and 4,500 of them have a median count of zero. **The genes with zero counts in all samples were left out of these descriptive plots.** The boxplots have a very similar overall shape in all samples. The ones of GKH1 and GKH25 show a larger interval of values towards 0, coherent with their percentage of zero counts.
+To investigate the count distribution across samples, the distributions are shown on the log2(count + 1) scale because counts lie on a very wide range. The added 1 is needed because zeros are frequent: 8,832 of the 22,770 (expressed) genes with at least one read across all samples still have a zero in some sample, and 4,500 of them have a median count of zero. **The genes with zero counts in all samples were left out of these descriptive plots.** The boxplots have a very similar overall shape in all samples: the distributions of GKH1 and GKH25 extend over a wider range of values towards zero, consistent with their higher percentage of zero counts.
 
 We then compute and plot the relative log expression (RLE), to further inspect differences across distributions: for each gene, the log median across samples is removed, so that if most genes are not differentially expressed the box of each sample should be centred on 0. This is true for most samples, but GKH1 (median RLE = -0.5) and GKH16 (median RLE = -0.37) are clearly shifted downwards, while a few samples (GKH18, GKH8, GKH15, GKH22) show a small shift upwards (median RLE from 0.13 to 0.16). In conclusion, the raw counts are not comparable between samples. 
 
@@ -482,7 +482,7 @@ The implemented MvAplot function generates a multipage PDF containing an MvA plo
 
 After using the function to explore the original data, the PDF MvA_raw_counts.pdf is obtained. It contains 28 plots (one for each sample except the reference GKH10), with between 19,237 and 20,389 genes in each plot. 
 
-The median of M ranges from -0.59 (GKH1) to 0.38 (GKH8), around a median value of 0.20. Besides the shift, the plots show a funnel shape, with a larger spread at low A, and diagonal bands on the left of each plot. The bands are made by genes with very few reads: with integer counts and the added 1, the possible values of M and A at low counts are few and discrete.
+The median of M ranges from -0.59 (GKH1) to 0.38 (GKH8), with an overall median of 0.20. Comparing the library size of each sample (relative to the reference sample) with the corresponding median of M, there appears to be a relationship between library size and the shift of the cloud of points. Besides the shift, the plots show a funnel shape, with a larger spread at low A, and diagonal bands on the left of each plot. The bands are made by genes with very few reads: with integer counts and the added 1, the possible values of M and A at low counts are few and discrete.
 
 Questions:
 
