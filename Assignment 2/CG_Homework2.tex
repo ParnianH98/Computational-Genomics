@@ -1,0 +1,2513 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{248,248,248}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.94,0.16,0.16}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\BuiltInTok}[1]{#1}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.64,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.00,0.00,0.81}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\ImportTok}[1]{#1}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textit{#1}}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.81,0.36,0.00}{\textbf{#1}}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.00,0.00,0.00}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.31,0.60,0.02}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{\textbf{\textit{#1}}}}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={RNA-seq Analysis: From Raw Counts to Biological Interpretation},
+  pdfauthor={Francesca Zaccarin - 2156564; Emil Sivic - 2210965; Parnian Hatami - 2182902; Nikolina Popadic - 2197869; Zoe Gnoato - 2198888},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\title{RNA-seq Analysis: From Raw Counts to Biological Interpretation}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{Group homework --- instructions and report framework}
+\author{Francesca Zaccarin - 2156564 \and Emil Sivic -
+2210965 \and Parnian Hatami - 2182902 \and Nikolina Popadic -
+2197869 \and Zoe Gnoato - 2198888}
+\date{}
+
+\begin{document}
+\maketitle
+
+{
+\setcounter{tocdepth}{3}
+\tableofcontents
+}
+\subsection{Background}\label{background}
+
+Rhinovirus infections are a major cause of respiratory illness and can
+trigger asthma exacerbations. However, the transcriptional response to
+infection may differ between asthmatic and non-asthmatic individuals.
+
+In this homework, you will analyse RNA-seq data from a published study
+deposited in the NCBI Gene Expression Omnibus (GEO), accession GSE97668.
+
+The dataset contains samples collected at two time points:
+
+\begin{itemize}
+\tightlist
+\item
+  d2: 36 hours after infection
+\item
+  d7: 7 days after infection
+\end{itemize}
+
+The study includes asthmatic subjects and non-asthmatic controls.
+
+Your main biological question is: \textbf{How does the transcriptional
+response to rhinovirus infection differ between asthmatic and
+non-asthmatic subjects, and how does this difference vary between d2 and
+d7?}
+
+You will receive two files on Moodle:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{RawCount.txt}: a matrix of raw RNA-seq gene counts.
+\item
+  \texttt{Metadata.csv}: information describing the samples and their
+  experimental conditions.
+\end{itemize}
+
+Important: The two files do not necessarily contain the samples in the
+same order.
+
+Your task is to develop an independent, reproducible RNA-seq analysis in
+R Markdown, using the statistical methods introduced during the course.
+
+\subsection{Part 1 - Understanding the data and experimental
+design}\label{part-1---understanding-the-data-and-experimental-design}
+
+Before performing any analysis:
+
+\begin{itemize}
+\tightlist
+\item
+  Inspect the raw count matrix and the metadata.
+\item
+  Determine how many genes and samples are available in each file.
+\item
+  Report the number of samples for each combination of the experimental
+  factors.
+\item
+  Identify the biological factors and their levels.
+\end{itemize}
+
+Questions to address:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  What is the experimental design?
+\item
+  Is the design balanced?
+\item
+  What can you infer about the independence of the samples from the
+  available metadata?
+\item
+  Which biological hypotheses can be investigated with these data?
+\item
+  Explain any assumptions you make.
+\end{enumerate}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Loading the data}
+
+\DocumentationTok{\#\# Raw count matrix}
+\NormalTok{raw }\OtherTok{\textless{}{-}} \FunctionTok{read.delim}\NormalTok{(}\StringTok{\textquotesingle{}GSE97668\_RawCount.txt\textquotesingle{}}\NormalTok{, }\AttributeTok{header =} \ConstantTok{TRUE}\NormalTok{, }\AttributeTok{sep =} \StringTok{"}\SpecialCharTok{\textbackslash{}t}\StringTok{"}\NormalTok{, }\AttributeTok{quote =} \StringTok{"}\SpecialCharTok{\textbackslash{}"}\StringTok{"}\NormalTok{,}
+                 \AttributeTok{comment.char =} \StringTok{""}\NormalTok{, }\AttributeTok{check.names =} \ConstantTok{FALSE}\NormalTok{,}
+                 \AttributeTok{stringsAsFactors =} \ConstantTok{FALSE}\NormalTok{)}
+
+\FunctionTok{colnames}\NormalTok{(raw)[}\DecValTok{1}\NormalTok{] }\OtherTok{\textless{}{-}} \StringTok{"entrez\_id"}
+
+\CommentTok{\# Gene annotation and count matrix are kept separate}
+\NormalTok{genes  }\OtherTok{\textless{}{-}}\NormalTok{ raw[, }\FunctionTok{c}\NormalTok{(}\StringTok{"entrez\_id"}\NormalTok{, }\StringTok{"symbol"}\NormalTok{, }\StringTok{"name"}\NormalTok{)]}
+\NormalTok{counts }\OtherTok{\textless{}{-}} \FunctionTok{as.matrix}\NormalTok{(raw[, }\SpecialCharTok{!}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(raw) }\SpecialCharTok{\%in\%} \FunctionTok{c}\NormalTok{(}\StringTok{"entrez\_id"}\NormalTok{, }\StringTok{"symbol"}\NormalTok{, }\StringTok{"name"}\NormalTok{))])}
+\FunctionTok{rownames}\NormalTok{(counts) }\OtherTok{\textless{}{-}} \FunctionTok{as.character}\NormalTok{(raw}\SpecialCharTok{$}\NormalTok{entrez\_id)}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{anyDuplicated}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{entrez\_id) }\SpecialCharTok{==} \DecValTok{0}\NormalTok{, }\FunctionTok{anyDuplicated}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts)) }\SpecialCharTok{==} \DecValTok{0}\NormalTok{)}
+
+\FunctionTok{head}\NormalTok{(genes, }\DecValTok{5}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   entrez_id symbol                                                  name
+## 1         1   A1BG                                alpha-1-B glycoprotein
+## 2        10   NAT2 N-acetyltransferase 2 (arylamine N-acetyltransferase)
+## 3       100    ADA                                   adenosine deaminase
+## 4      1000   CDH2             cadherin 2, type 1, N-cadherin (neuronal)
+## 5     10000   AKT3         v-akt murine thymoma viral oncogene homolog 3
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{counts[}\DecValTok{1}\SpecialCharTok{:}\DecValTok{5}\NormalTok{, }\DecValTok{1}\SpecialCharTok{:}\DecValTok{6}\NormalTok{]}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##       GKH10 GKH11 GKH12 GKH14 GKH15 GKH16
+## 1         4     3     5    12     9    11
+## 10        2     1     5    15     9    11
+## 100      37    37    51    61    54    10
+## 1000      0     0     0    38     0     3
+## 10000   262   212   239   235   134   155
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\# Metadata}
+\NormalTok{meta }\OtherTok{\textless{}{-}} \FunctionTok{read.csv}\NormalTok{(}\StringTok{\textquotesingle{}Metadata.csv\textquotesingle{}}\NormalTok{, }\AttributeTok{stringsAsFactors =} \ConstantTok{FALSE}\NormalTok{)}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{anyDuplicated}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{ID) }\SpecialCharTok{==} \DecValTok{0}\NormalTok{)}
+\FunctionTok{str}\NormalTok{(meta)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 'data.frame':    29 obs. of  3 variables:
+##  $ ID   : chr  "GKH1" "GKH10" "GKH11" "GKH12" ...
+##  $ GROUP: chr  "Asthmatics" "Asthmatics" "Asthmatics" "Asthmatics" ...
+##  $ DAY  : chr  "d7" "d7" "d2" "d7" ...
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{head}\NormalTok{(meta)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##      ID      GROUP DAY
+## 1  GKH1 Asthmatics  d7
+## 2 GKH10 Asthmatics  d7
+## 3 GKH11 Asthmatics  d2
+## 4 GKH12 Asthmatics  d7
+## 5 GKH14   Controls  d2
+## 6 GKH15   Controls  d7
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Quality checks on the count matrix}
+\NormalTok{checks }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{check =} \FunctionTok{c}\NormalTok{(}\StringTok{"Missing values (NA) in the counts"}\NormalTok{,}
+            \StringTok{"Negative counts"}\NormalTok{,}
+            \StringTok{"Non{-}integer counts"}\NormalTok{,}
+            \StringTok{"Duplicated Entrez IDs"}\NormalTok{,}
+            \StringTok{"Genes with zero counts in all samples"}\NormalTok{,}
+            \StringTok{"Genes with a missing gene symbol"}\NormalTok{,}
+            \StringTok{"Gene symbols appearing more than once (extra rows)"}\NormalTok{),}
+  \AttributeTok{result =} \FunctionTok{c}\NormalTok{(}\FunctionTok{sum}\NormalTok{(}\FunctionTok{is.na}\NormalTok{(counts)),}
+             \FunctionTok{sum}\NormalTok{(counts }\SpecialCharTok{\textless{}} \DecValTok{0}\NormalTok{),}
+             \FunctionTok{sum}\NormalTok{(counts }\SpecialCharTok{!=} \FunctionTok{round}\NormalTok{(counts)),}
+             \FunctionTok{sum}\NormalTok{(}\FunctionTok{duplicated}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{entrez\_id)),}
+             \FunctionTok{sum}\NormalTok{(}\FunctionTok{rowSums}\NormalTok{(counts) }\SpecialCharTok{==} \DecValTok{0}\NormalTok{),}
+             \FunctionTok{sum}\NormalTok{(}\FunctionTok{is.na}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{symbol)),}
+             \FunctionTok{sum}\NormalTok{(}\FunctionTok{duplicated}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{symbol[}\SpecialCharTok{!}\FunctionTok{is.na}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{symbol)])))}
+\NormalTok{)}
+\NormalTok{checks}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##                                                check result
+## 1                  Missing values (NA) in the counts      0
+## 2                                    Negative counts      0
+## 3                                 Non-integer counts      0
+## 4                              Duplicated Entrez IDs      0
+## 5              Genes with zero counts in all samples   3196
+## 6                   Genes with a missing gene symbol     80
+## 7 Gene symbols appearing more than once (extra rows)      3
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{lib\_size }\OtherTok{\textless{}{-}} \FunctionTok{colSums}\NormalTok{(counts)}
+\FunctionTok{summary}\NormalTok{(lib\_size)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##     Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
+## 13249936 18393339 20275153 20018646 21960022 25159132
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Dimensions of the two files}
+\NormalTok{n\_genes   }\OtherTok{\textless{}{-}} \FunctionTok{nrow}\NormalTok{(counts)}
+\NormalTok{n\_samples }\OtherTok{\textless{}{-}} \FunctionTok{ncol}\NormalTok{(counts)}
+
+\NormalTok{dims }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{file    =} \FunctionTok{c}\NormalTok{(}\StringTok{"Raw count matrix"}\NormalTok{, }\StringTok{"Metadata"}\NormalTok{),}
+  \AttributeTok{rows    =} \FunctionTok{c}\NormalTok{(n\_genes, }\FunctionTok{nrow}\NormalTok{(meta)),}
+  \AttributeTok{columns =} \FunctionTok{c}\NormalTok{(n\_samples, }\FunctionTok{ncol}\NormalTok{(meta)),}
+  \AttributeTok{meaning =} \FunctionTok{c}\NormalTok{(}\StringTok{"rows = genes, columns = samples (annotation columns excluded)"}\NormalTok{,}
+              \StringTok{"rows = samples, columns = ID, GROUP, DAY"}\NormalTok{)}
+\NormalTok{)}
+\NormalTok{dims}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##               file  rows columns
+## 1 Raw count matrix 25966      29
+## 2         Metadata    29       3
+##                                                         meaning
+## 1 rows = genes, columns = samples (annotation columns excluded)
+## 2                      rows = samples, columns = ID, GROUP, DAY
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Matching samples between counts and metadata}
+\FunctionTok{cat}\NormalTok{(}\StringTok{"Same set of samples in the two files:"}\NormalTok{, }\FunctionTok{setequal}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), meta}\SpecialCharTok{$}\NormalTok{ID), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Same set of samples in the two files: TRUE
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"Same order in the two files:         "}\NormalTok{, }\FunctionTok{identical}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), meta}\SpecialCharTok{$}\NormalTok{ID), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Same order in the two files:          FALSE
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{First 6 sample names in the count matrix:"}\NormalTok{, }\FunctionTok{head}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), }\DecValTok{6}\NormalTok{), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## First 6 sample names in the count matrix: GKH10 GKH11 GKH12 GKH14 GKH15 GKH16
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"First 6 sample names in the metadata:     "}\NormalTok{, }\FunctionTok{head}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{ID, }\DecValTok{6}\NormalTok{), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## First 6 sample names in the metadata:      GKH1 GKH10 GKH11 GKH12 GKH14 GKH15
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Samples present in only one of the two files (should be none)}
+\FunctionTok{setdiff}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), meta}\SpecialCharTok{$}\NormalTok{ID)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## character(0)
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{setdiff}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{ID, }\FunctionTok{colnames}\NormalTok{(counts))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## character(0)
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Reorder the metadata so that row i of meta describes column i of counts}
+\NormalTok{meta }\OtherTok{\textless{}{-}}\NormalTok{ meta[}\FunctionTok{match}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), meta}\SpecialCharTok{$}\NormalTok{ID), ]}
+\FunctionTok{rownames}\NormalTok{(meta) }\OtherTok{\textless{}{-}}\NormalTok{ meta}\SpecialCharTok{$}\NormalTok{ID     }\CommentTok{\# sostituisce contatore riga numerico con ID ma non so se necessario}
+
+\CommentTok{\# This check must pass before any further analysis}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{identical}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), }\FunctionTok{rownames}\NormalTok{(meta)), }\SpecialCharTok{!}\FunctionTok{anyNA}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{ID))}
+\FunctionTok{cat}\NormalTok{(}\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{After matching, same order:"}\NormalTok{, }\FunctionTok{identical}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), meta}\SpecialCharTok{$}\NormalTok{ID), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 
+## After matching, same order: TRUE
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\# Experimental factors as R factors}
+\NormalTok{meta}\SpecialCharTok{$}\NormalTok{GROUP }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{GROUP, }\AttributeTok{levels =} \FunctionTok{c}\NormalTok{(}\StringTok{"Controls"}\NormalTok{, }\StringTok{"Asthmatics"}\NormalTok{))}
+\NormalTok{meta}\SpecialCharTok{$}\NormalTok{DAY   }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{DAY,   }\AttributeTok{levels =} \FunctionTok{c}\NormalTok{(}\StringTok{"d2"}\NormalTok{, }\StringTok{"d7"}\NormalTok{))}
+
+\CommentTok{\# One label per combination of the two factors (useful for plots)}
+\NormalTok{meta}\SpecialCharTok{$}\NormalTok{CONDITION }\OtherTok{\textless{}{-}} \FunctionTok{factor}\NormalTok{(}\FunctionTok{paste}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{GROUP, meta}\SpecialCharTok{$}\NormalTok{DAY, }\AttributeTok{sep =} \StringTok{"\_"}\NormalTok{),}
+                         \AttributeTok{levels =} \FunctionTok{c}\NormalTok{(}\StringTok{"Controls\_d2"}\NormalTok{, }\StringTok{"Controls\_d7"}\NormalTok{,}
+                                    \StringTok{"Asthmatics\_d2"}\NormalTok{, }\StringTok{"Asthmatics\_d7"}\NormalTok{))}
+\FunctionTok{str}\NormalTok{(meta)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## 'data.frame':    29 obs. of  4 variables:
+##  $ ID       : chr  "GKH10" "GKH11" "GKH12" "GKH14" ...
+##  $ GROUP    : Factor w/ 2 levels "Controls","Asthmatics": 2 2 2 1 1 2 2 2 2 2 ...
+##  $ DAY      : Factor w/ 2 levels "d2","d7": 2 1 2 1 2 2 1 2 2 2 ...
+##  $ CONDITION: Factor w/ 4 levels "Controls_d2",..: 4 3 4 1 2 4 3 4 4 4 ...
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Experimental design}
+
+\DocumentationTok{\#\# Samples per combination of factors}
+\NormalTok{design\_tab }\OtherTok{\textless{}{-}} \FunctionTok{table}\NormalTok{(}\AttributeTok{Group =}\NormalTok{ meta}\SpecialCharTok{$}\NormalTok{GROUP, }\AttributeTok{Day =}\NormalTok{ meta}\SpecialCharTok{$}\NormalTok{DAY)}
+\FunctionTok{addmargins}\NormalTok{(design\_tab)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##             Day
+## Group        d2 d7 Sum
+##   Controls    6 10  16
+##   Asthmatics  4  9  13
+##   Sum        10 19  29
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{bp }\OtherTok{\textless{}{-}} \FunctionTok{barplot}\NormalTok{(design\_tab, }\AttributeTok{beside =} \ConstantTok{TRUE}\NormalTok{, }\AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"grey70"}\NormalTok{, }\StringTok{"tomato"}\NormalTok{),}
+              \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\FunctionTok{max}\NormalTok{(design\_tab) }\SpecialCharTok{+} \DecValTok{3}\NormalTok{),}
+              \AttributeTok{xlab =} \StringTok{"Time point after infection"}\NormalTok{, }\AttributeTok{ylab =} \StringTok{"Number of samples"}\NormalTok{,}
+              \AttributeTok{main =} \StringTok{"Samples per group and time point"}\NormalTok{,}
+              \AttributeTok{legend.text =} \ConstantTok{TRUE}\NormalTok{,}
+              \AttributeTok{args.legend =} \FunctionTok{list}\NormalTok{(}\AttributeTok{x =} \StringTok{"topleft"}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{))}
+\FunctionTok{text}\NormalTok{(bp, design\_tab }\SpecialCharTok{+} \FloatTok{0.7}\NormalTok{, }\AttributeTok{labels =}\NormalTok{ design\_tab)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/data-design-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{n\_cell }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\FunctionTok{table}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{CONDITION))}
+\NormalTok{n\_cell}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   Controls_d2   Controls_d7 Asthmatics_d2 Asthmatics_d7 
+##             6            10             4             9
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"Smallest cell:"}\NormalTok{, }\FunctionTok{names}\NormalTok{(}\FunctionTok{which.min}\NormalTok{(n\_cell)), }\StringTok{"with n ="}\NormalTok{, }\FunctionTok{min}\NormalTok{(n\_cell), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Smallest cell: Asthmatics_d2 with n = 4
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"Largest cell: "}\NormalTok{, }\FunctionTok{names}\NormalTok{(}\FunctionTok{which.max}\NormalTok{(n\_cell)), }\StringTok{"with n ="}\NormalTok{, }\FunctionTok{max}\NormalTok{(n\_cell), }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Largest cell:  Controls_d7 with n = 10
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Sample IDs in each cell}
+\FunctionTok{split}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{ID, meta}\SpecialCharTok{$}\NormalTok{CONDITION)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## $Controls_d2
+## [1] "GKH14" "GKH23" "GKH26" "GKH29" "GKH32" "GKH8" 
+## 
+## $Controls_d7
+##  [1] "GKH15" "GKH22" "GKH24" "GKH25" "GKH27" "GKH28" "GKH30" "GKH33" "GKH7" 
+## [10] "GKH9" 
+## 
+## $Asthmatics_d2
+## [1] "GKH11" "GKH17" "GKH2"  "GKH5" 
+## 
+## $Asthmatics_d7
+## [1] "GKH10" "GKH12" "GKH16" "GKH18" "GKH19" "GKH1"  "GKH21" "GKH3"  "GKH6"
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# IDs run from GKH1 to GKH33 with some numbers missing}
+\NormalTok{all\_ids }\OtherTok{\textless{}{-}} \FunctionTok{paste0}\NormalTok{(}\StringTok{"GKH"}\NormalTok{, }\DecValTok{1}\SpecialCharTok{:}\DecValTok{33}\NormalTok{)}
+\FunctionTok{setdiff}\NormalTok{(all\_ids, meta}\SpecialCharTok{$}\NormalTok{ID)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] "GKH4"  "GKH13" "GKH20" "GKH31"
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Last match check before moving to part 2}
+\FunctionTok{stopifnot}\NormalTok{(}\FunctionTok{identical}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts), }\FunctionTok{rownames}\NormalTok{(meta)),}
+          \FunctionTok{identical}\NormalTok{(}\FunctionTok{rownames}\NormalTok{(counts), }\FunctionTok{as.character}\NormalTok{(genes}\SpecialCharTok{$}\NormalTok{entrez\_id)))}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Part 2 - Exploratory data analysis and MvA
+plots}\label{part-2---exploratory-data-analysis-and-mva-plots}
+
+Raw RNA-seq counts are not directly comparable across samples because of
+differences in sequencing depth and library composition. Your first task
+is to investigate these differences.
+
+\subsubsection{2.1 Explore the raw counts}\label{explore-the-raw-counts}
+
+Examine library sizes and count distributions across samples. Generate
+appropriate plots and comment on differences among samples.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Exploratory data analysis and MvA plots}
+
+\CommentTok{\# One colour per experimental condition (used in all the plots of this part)}
+\NormalTok{cond\_cols   }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\AttributeTok{Controls\_d2 =} \StringTok{"lightskyblue"}\NormalTok{, }\AttributeTok{Controls\_d7 =} \StringTok{"steelblue4"}\NormalTok{,}
+                 \AttributeTok{Asthmatics\_d2 =} \StringTok{"lightsalmon"}\NormalTok{, }\AttributeTok{Asthmatics\_d7 =} \StringTok{"firebrick"}\NormalTok{)}
+\NormalTok{sample\_cols }\OtherTok{\textless{}{-}}\NormalTok{ cond\_cols[}\FunctionTok{as.character}\NormalTok{(meta}\SpecialCharTok{$}\NormalTok{CONDITION)]}
+
+
+\CommentTok{\# 2.1 Explore the raw counts \#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#}
+\DocumentationTok{\#\# Library sizes (total number of reads assigned to genes in each sample)}
+\NormalTok{lib\_size }\OtherTok{\textless{}{-}} \FunctionTok{colSums}\NormalTok{(counts)}
+
+\NormalTok{lib\_tab }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{sample         =} \FunctionTok{colnames}\NormalTok{(counts),}
+                      \AttributeTok{condition      =}\NormalTok{ meta}\SpecialCharTok{$}\NormalTok{CONDITION,}
+                      \AttributeTok{lib\_size\_M     =} \FunctionTok{round}\NormalTok{(lib\_size }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{, }\DecValTok{2}\NormalTok{),}
+                      \AttributeTok{detected\_genes =} \FunctionTok{colSums}\NormalTok{(counts }\SpecialCharTok{\textgreater{}} \DecValTok{0}\NormalTok{),      }\CommentTok{\# genes per sample with at least 1 read}
+                      \AttributeTok{pct\_zeros      =} \FunctionTok{round}\NormalTok{(}\DecValTok{100} \SpecialCharTok{*} \FunctionTok{colMeans}\NormalTok{(counts }\SpecialCharTok{==} \DecValTok{0}\NormalTok{), }\DecValTok{1}\NormalTok{),  }\CommentTok{\# \% genes per sample with 0 reads }
+                      \AttributeTok{row.names =} \ConstantTok{NULL}\NormalTok{)}
+\NormalTok{lib\_tab}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    sample     condition lib_size_M detected_genes pct_zeros
+## 1   GKH10 Asthmatics_d7      17.95          19102      26.4
+## 2   GKH11 Asthmatics_d2      18.02          18856      27.4
+## 3   GKH12 Asthmatics_d7      22.10          18809      27.6
+## 4   GKH14   Controls_d2      20.71          19185      26.1
+## 5   GKH15   Controls_d7      23.54          18568      28.5
+## 6   GKH16 Asthmatics_d7      13.98          18002      30.7
+## 7   GKH17 Asthmatics_d2      21.64          18662      28.1
+## 8   GKH18 Asthmatics_d7      22.47          19266      25.8
+## 9   GKH19 Asthmatics_d7      17.59          18207      29.9
+## 10   GKH1 Asthmatics_d7      13.25          15447      40.5
+## 11  GKH21 Asthmatics_d7      18.99          18022      30.6
+## 12  GKH22   Controls_d7      21.96          18561      28.5
+## 13  GKH23   Controls_d2      21.41          18994      26.9
+## 14  GKH24   Controls_d7      19.19          18677      28.1
+## 15  GKH25   Controls_d7      19.18          16071      38.1
+## 16  GKH26   Controls_d2      20.79          18590      28.4
+## 17  GKH27   Controls_d7      20.29          18379      29.2
+## 18  GKH28   Controls_d7      20.28          18678      28.1
+## 19  GKH29   Controls_d2      18.39          18332      29.4
+## 20   GKH2 Asthmatics_d2      21.20          18699      28.0
+## 21  GKH30   Controls_d7      19.80          18059      30.5
+## 22  GKH32   Controls_d2      22.19          18112      30.2
+## 23  GKH33   Controls_d7      19.86          17420      32.9
+## 24   GKH3 Asthmatics_d7      24.51          17851      31.3
+## 25   GKH5 Asthmatics_d2      22.83          18838      27.5
+## 26   GKH6 Asthmatics_d7      17.49          19534      24.8
+## 27   GKH7   Controls_d7      15.55          18585      28.4
+## 28   GKH8   Controls_d2      25.16          17659      32.0
+## 29   GKH9   Controls_d7      20.20          19073      26.5
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{summary}\NormalTok{(lib\_size }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+##   13.25   18.39   20.28   20.02   21.96   25.16
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{max}\NormalTok{(lib\_size) }\SpecialCharTok{/} \FunctionTok{min}\NormalTok{(lib\_size)                      }\CommentTok{\# fold difference between largest and smallest library}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 1.898812
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{tapply}\NormalTok{(lib\_size }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{, meta}\SpecialCharTok{$}\NormalTok{CONDITION, mean)       }\CommentTok{\# mean library size (millions) per condition}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   Controls_d2   Controls_d7 Asthmatics_d2 Asthmatics_d7 
+##      21.44243      19.98526      20.92325      18.70450
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\FloatTok{4.5}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\FunctionTok{barplot}\NormalTok{(lib\_size }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{, }\AttributeTok{col =}\NormalTok{ sample\_cols, }\AttributeTok{names.arg =} \FunctionTok{colnames}\NormalTok{(counts), }\AttributeTok{las =} \DecValTok{2}\NormalTok{, }\AttributeTok{cex.names =} \FloatTok{0.7}\NormalTok{,}
+        \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\FunctionTok{max}\NormalTok{(lib\_size }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{) }\SpecialCharTok{*} \FloatTok{1.25}\NormalTok{),}
+        \AttributeTok{ylab =} \StringTok{"Library size (million reads)"}\NormalTok{, }\AttributeTok{main =} \StringTok{"Library size per sample"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \FunctionTok{median}\NormalTok{(lib\_size) }\SpecialCharTok{/} \FloatTok{1e6}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{legend}\NormalTok{(}\StringTok{"topright"}\NormalTok{, }\AttributeTok{legend =} \FunctionTok{names}\NormalTok{(cond\_cols), }\AttributeTok{fill =}\NormalTok{ cond\_cols, }\AttributeTok{cex =} \FloatTok{0.7}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{ncol =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/raw-counts-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\# Distribution of the counts}
+\CommentTok{\# Counts span several orders of magnitude, so we plot log2(count + 1).}
+\CommentTok{\# For these descriptive plots we leave out the genes with zero counts in all samples;}
+\CommentTok{\# this is NOT the filtering used for the differential expression analysis (Part 4).}
+\CommentTok{\# Expressed genes with at least one zero count}
+\NormalTok{expressed  }\OtherTok{\textless{}{-}} \FunctionTok{rowSums}\NormalTok{(counts) }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+\FunctionTok{sum}\NormalTok{(expressed)  }\CommentTok{\# number of expressed genes}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 22770
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{sum}\NormalTok{(}\FunctionTok{rowSums}\NormalTok{(counts[expressed, ] }\SpecialCharTok{==} \DecValTok{0}\NormalTok{) }\SpecialCharTok{\textgreater{}} \DecValTok{0}\NormalTok{)  }\CommentTok{\# number of expressed genes with at least one zero count}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 8832
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{log\_counts }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(counts }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)}
+
+\CommentTok{\# Boxplots of log2(count + 1) per sample}
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\FloatTok{4.5}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\FunctionTok{boxplot}\NormalTok{(log\_counts[expressed, ], }\AttributeTok{col =}\NormalTok{ sample\_cols, }\AttributeTok{las =} \DecValTok{2}\NormalTok{, }\AttributeTok{cex.axis =} \FloatTok{0.7}\NormalTok{, }\AttributeTok{outline =} \ConstantTok{FALSE}\NormalTok{,}
+        \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{22}\NormalTok{), }\AttributeTok{ylab =} \StringTok{"log2(count + 1)"}\NormalTok{, }\AttributeTok{main =} \StringTok{"Distribution of the raw counts per sample"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{legend}\NormalTok{(}\StringTok{"top"}\NormalTok{, }\AttributeTok{legend =} \FunctionTok{names}\NormalTok{(cond\_cols), }\AttributeTok{fill =}\NormalTok{ cond\_cols, }\AttributeTok{cex =} \FloatTok{0.7}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{ncol =} \DecValTok{4}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/raw-counts-2.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Relative log expression (RLE): }
+\CommentTok{\# If most genes are not differentially expressed, each box should be centred on 0.}
+\NormalTok{med\_gene }\OtherTok{\textless{}{-}} \FunctionTok{apply}\NormalTok{(counts[expressed, ], }\DecValTok{1}\NormalTok{, median)              }\CommentTok{\# median of the raw counts, per gene}
+\FunctionTok{sum}\NormalTok{(med\_gene }\SpecialCharTok{==} \DecValTok{0}\NormalTok{)  }\CommentTok{\# number of expressed genes with median count equal to 0}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] 4500
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{rle\_mat      }\OtherTok{\textless{}{-}}\NormalTok{ log\_counts[expressed, ] }\SpecialCharTok{{-}} \FunctionTok{log2}\NormalTok{(med\_gene }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)}
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\DecValTok{5}\NormalTok{, }\FloatTok{4.5}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\FunctionTok{boxplot}\NormalTok{(rle\_mat, }\AttributeTok{col =}\NormalTok{ sample\_cols, }\AttributeTok{las =} \DecValTok{2}\NormalTok{, }\AttributeTok{cex.axis =} \FloatTok{0.7}\NormalTok{, }\AttributeTok{outline =} \ConstantTok{FALSE}\NormalTok{,}
+        \AttributeTok{ylab =} \StringTok{"Relative log expression (RLE)"}\NormalTok{, }\AttributeTok{main =} \StringTok{"RLE of the raw counts"}\NormalTok{)}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\FunctionTok{legend}\NormalTok{(}\StringTok{"bottomright"}\NormalTok{, }\AttributeTok{legend =} \FunctionTok{names}\NormalTok{(cond\_cols), }\AttributeTok{fill =}\NormalTok{ cond\_cols, }\AttributeTok{cex =} \FloatTok{0.7}\NormalTok{, }\AttributeTok{bty =} \StringTok{"n"}\NormalTok{, }\AttributeTok{ncol =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/raw-counts-3.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Median RLE per sample: a value far from 0 indicates a systematic difference in scale}
+\FunctionTok{round}\NormalTok{(}\FunctionTok{sort}\NormalTok{(}\FunctionTok{apply}\NormalTok{(rle\_mat, }\DecValTok{2}\NormalTok{, median)), }\DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##  GKH1 GKH16  GKH7 GKH19 GKH21 GKH10 GKH11 GKH12 GKH17 GKH24 GKH25 GKH27 GKH28 
+## -0.50 -0.37 -0.11 -0.08 -0.07  0.00  0.00  0.00  0.00  0.00  0.00  0.00  0.00 
+## GKH29 GKH30 GKH33  GKH6 GKH26  GKH9  GKH2 GKH14 GKH32  GKH3 GKH23  GKH5 GKH22 
+##  0.00  0.00  0.00  0.00  0.01  0.03  0.03  0.03  0.05  0.08  0.09  0.10  0.13 
+## GKH15  GKH8 GKH18 
+##  0.13  0.14  0.16
+\end{verbatim}
+
+\subsubsection{2.2 Implement MvA plots by
+yourself}\label{implement-mva-plots-by-yourself}
+
+Write an R function:
+\texttt{MvAplot(exprData,\ pdffilename,\ pcolor="black",\ lcolor="red")}
+
+The function must:
+
+\begin{itemize}
+\tightlist
+\item
+  Accept a gene-by-sample numerical expression matrix.
+\item
+  Generate a multipage PDF containing an MvA plot for each sample
+  compared with a reference sample.
+\item
+  Use sample 1 as the reference.
+\item
+  Label axes and plots appropriately.
+\item
+  Include a horizontal reference line at M = 0.
+\item
+  Handle zero counts appropriately.
+\item
+  Return a readable PDF with two plots per page.
+\end{itemize}
+
+Use your function to explore the original data.
+
+Questions:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  What do M and A represent?
+\item
+  What does a systematic shift away from M = 0 indicate?
+\item
+  Why can some samples have very different MvA patterns?
+\item
+  What limitations arise when comparing raw counts?
+\end{enumerate}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# 2.2 MvA plots \#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#\#}
+
+\CommentTok{\# MvAplot(exprData, pdffilename, pcolor = "black", lcolor = "red")}
+\CommentTok{\#}
+\CommentTok{\# exprData     gene{-}by{-}sample numeric matrix on the LINEAR scale (raw or normalised counts,}
+\CommentTok{\#              NOT log{-}transformed values). Genes in rows, samples in columns.}
+\CommentTok{\# pdffilename  name of the PDF file to create}
+\CommentTok{\# pcolor       colour of the points}
+\CommentTok{\# lcolor       colour of the horizontal line M = 0}
+\CommentTok{\#}
+\CommentTok{\# For every sample k = 2, ..., n the function plots M against A, where the reference}
+\CommentTok{\# is sample 1 (first column of exprData):}
+\CommentTok{\#     M = log2(x\_k + 1) {-} log2(x\_ref + 1)          M \textgreater{} 0: higher in sample k than in the reference}
+\CommentTok{\#     A = ( log2(x\_k + 1) + log2(x\_ref + 1) ) / 2  average log expression of the gene}
+\CommentTok{\# Zero counts: 1 is added to every value before the log, so that the log is always defined.}
+\CommentTok{\# Genes with zero counts in BOTH the reference and sample k are left out of that plot}
+\CommentTok{\# (they give M = 0 and A = 0 and carry no information).}
+\CommentTok{\# The PDF is A4 portrait, two plots per page, with common axis limits in all plots}
+\CommentTok{\# so that samples can be compared with each other. Points are drawn with pch = ".".}
+\CommentTok{\# The function returns (invisibly) a data frame with, for each sample, the number of genes}
+\CommentTok{\# plotted and the median of M.}
+
+\NormalTok{MvAplot }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(exprData, pdffilename, }\AttributeTok{pcolor =} \StringTok{"black"}\NormalTok{, }\AttributeTok{lcolor =} \StringTok{"red"}\NormalTok{) \{}
+  
+  \CommentTok{\# {-}{-}{-}{-} input checks}
+\NormalTok{  exprData }\OtherTok{\textless{}{-}} \FunctionTok{as.matrix}\NormalTok{(exprData)}
+  \ControlFlowTok{if}\NormalTok{ (}\SpecialCharTok{!}\FunctionTok{is.numeric}\NormalTok{(exprData))}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"exprData must be a numeric matrix (genes x samples)"}\NormalTok{)}
+  \ControlFlowTok{if}\NormalTok{ (}\FunctionTok{ncol}\NormalTok{(exprData) }\SpecialCharTok{\textless{}} \DecValTok{2}\NormalTok{)}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"exprData must contain at least two samples"}\NormalTok{)}
+  \ControlFlowTok{if}\NormalTok{ (}\FunctionTok{anyNA}\NormalTok{(exprData))}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"exprData contains missing values"}\NormalTok{)}
+  \ControlFlowTok{if}\NormalTok{ (}\FunctionTok{any}\NormalTok{(exprData }\SpecialCharTok{\textless{}} \DecValTok{0}\NormalTok{))}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"exprData contains negative values: use counts, not log{-}transformed data"}\NormalTok{)}
+  \ControlFlowTok{if}\NormalTok{ (}\SpecialCharTok{!}\FunctionTok{is.character}\NormalTok{(pdffilename) }\SpecialCharTok{||} \FunctionTok{length}\NormalTok{(pdffilename) }\SpecialCharTok{!=} \DecValTok{1}\NormalTok{)}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"pdffilename must be a single character string"}\NormalTok{)}
+  \ControlFlowTok{if}\NormalTok{ (}\FunctionTok{is.null}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(exprData)))}
+    \FunctionTok{colnames}\NormalTok{(exprData) }\OtherTok{\textless{}{-}} \FunctionTok{paste0}\NormalTok{(}\StringTok{"sample"}\NormalTok{, }\FunctionTok{seq\_len}\NormalTok{(}\FunctionTok{ncol}\NormalTok{(exprData)))}
+  
+  \CommentTok{\# {-}{-}{-}{-} log2 transformation with pseudocount 1}
+\NormalTok{  logx     }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(exprData }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)}
+\NormalTok{  ref\_name }\OtherTok{\textless{}{-}} \FunctionTok{colnames}\NormalTok{(exprData)[}\DecValTok{1}\NormalTok{]}
+\NormalTok{  samples  }\OtherTok{\textless{}{-}} \DecValTok{2}\SpecialCharTok{:}\FunctionTok{ncol}\NormalTok{(exprData)        }\CommentTok{\# sample 1 is the reference}
+  
+  \CommentTok{\# {-}{-}{-}{-} M and A for all samples (genes x samples)}
+\NormalTok{  M }\OtherTok{\textless{}{-}}\NormalTok{ logx[, samples, drop }\OtherTok{=} \ConstantTok{FALSE}\NormalTok{] }\SpecialCharTok{{-}}\NormalTok{ logx[, }\DecValTok{1}\NormalTok{]}
+\NormalTok{  A }\OtherTok{\textless{}{-}}\NormalTok{ (logx[, samples, }\AttributeTok{drop =} \ConstantTok{FALSE}\NormalTok{] }\SpecialCharTok{+}\NormalTok{ logx[, }\DecValTok{1}\NormalTok{]) }\SpecialCharTok{/} \DecValTok{2}
+  
+  \CommentTok{\# {-}{-}{-}{-} genes plotted: not zero in both the reference and the sample}
+\NormalTok{  keep }\OtherTok{\textless{}{-}}\NormalTok{ exprData[, samples, drop }\OtherTok{=} \ConstantTok{FALSE}\NormalTok{] }\SpecialCharTok{\textgreater{}} \DecValTok{0} \SpecialCharTok{|}\NormalTok{ exprData[, }\DecValTok{1}\NormalTok{] }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+  \CommentTok{\# {-}{-}{-}{-} common axis limits (M limits symmetric around 0)}
+\NormalTok{  xlim }\OtherTok{\textless{}{-}} \FunctionTok{range}\NormalTok{(A[keep])}
+\NormalTok{  ylim }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\SpecialCharTok{{-}}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{) }\SpecialCharTok{*} \FunctionTok{max}\NormalTok{(}\FunctionTok{abs}\NormalTok{(M[keep]))}
+  
+  \CommentTok{\# {-}{-}{-}{-} one page = two plots}
+  \FunctionTok{pdf}\NormalTok{(pdffilename, }\AttributeTok{width =} \FloatTok{8.27}\NormalTok{, }\AttributeTok{height =} \FloatTok{11.69}\NormalTok{)}
+  \FunctionTok{on.exit}\NormalTok{(}\FunctionTok{dev.off}\NormalTok{())}
+  \FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{1}\NormalTok{), }\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\FloatTok{4.5}\NormalTok{, }\FloatTok{4.5}\NormalTok{, }\DecValTok{4}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+  
+  \ControlFlowTok{for}\NormalTok{ (j }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(samples)) \{}
+\NormalTok{    ok    }\OtherTok{\textless{}{-}}\NormalTok{ keep[, j]}
+\NormalTok{    med\_M }\OtherTok{\textless{}{-}} \FunctionTok{median}\NormalTok{(M[ok, j])}
+    \FunctionTok{plot}\NormalTok{(A[ok, j], M[ok, j], }\AttributeTok{pch =} \StringTok{"."}\NormalTok{, }\AttributeTok{cex =} \DecValTok{2}\NormalTok{, }\AttributeTok{col =} \FunctionTok{adjustcolor}\NormalTok{(pcolor, }\AttributeTok{alpha.f =} \FloatTok{0.4}\NormalTok{),}
+         \AttributeTok{xlim =}\NormalTok{ xlim, }\AttributeTok{ylim =}\NormalTok{ ylim,}
+         \AttributeTok{xlab =} \StringTok{"A = (log2(r\_sample + 1) + log2(r\_ref + 1)) / 2"}\NormalTok{,}
+         \AttributeTok{ylab =} \StringTok{"M = log2(r\_sample + 1) {-} log2(r\_ref + 1)"}\NormalTok{,}
+         \AttributeTok{main =} \FunctionTok{paste0}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(exprData)[samples[j]], }\StringTok{" vs reference "}\NormalTok{, ref\_name))}
+    \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =}\NormalTok{ lcolor, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+    \FunctionTok{mtext}\NormalTok{(}\FunctionTok{paste0}\NormalTok{(}\StringTok{"genes plotted: "}\NormalTok{, }\FunctionTok{sum}\NormalTok{(ok), }\StringTok{"   median M = "}\NormalTok{, }\FunctionTok{round}\NormalTok{(med\_M, }\DecValTok{2}\NormalTok{)),}
+          \AttributeTok{side =} \DecValTok{3}\NormalTok{, }\AttributeTok{line =} \FloatTok{0.3}\NormalTok{, }\AttributeTok{cex =} \FloatTok{0.8}\NormalTok{)}
+\NormalTok{  \}}
+  
+  \FunctionTok{invisible}\NormalTok{(}\FunctionTok{data.frame}\NormalTok{(}\AttributeTok{sample          =} \FunctionTok{colnames}\NormalTok{(exprData)[samples],}
+                       \AttributeTok{reference       =}\NormalTok{ ref\_name,}
+                       \AttributeTok{n\_genes\_plotted =} \FunctionTok{colSums}\NormalTok{(keep),}
+                       \AttributeTok{median\_M        =} \FunctionTok{sapply}\NormalTok{(}\FunctionTok{seq\_along}\NormalTok{(samples),}
+                                                \ControlFlowTok{function}\NormalTok{(j) }\FunctionTok{median}\NormalTok{(M[keep[, j], j])),}
+                       \AttributeTok{row.names =} \ConstantTok{NULL}\NormalTok{))}
+\NormalTok{\}}
+
+
+\DocumentationTok{\#\# Use the function on the original (raw) data}
+\CommentTok{\# "Sample 1" is the FIRST COLUMN of the count matrix. In this file it is GKH10, not GKH1}
+\CommentTok{\# (the columns of the count file are not sorted by sample number).}
+
+\FunctionTok{colnames}\NormalTok{(counts)[}\DecValTok{1}\NormalTok{]}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## [1] "GKH10"
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{mva\_raw }\OtherTok{\textless{}{-}} \FunctionTok{MvAplot}\NormalTok{(counts, }\StringTok{"MvA\_raw\_counts.pdf"}\NormalTok{)      }\CommentTok{\# creates the PDF in the working directory}
+\NormalTok{mva\_raw}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    sample reference n_genes_plotted    median_M
+## 1   GKH11     GKH10           20064 -0.06616485
+## 2   GKH12     GKH10           19984  0.22089142
+## 3   GKH14     GKH10           20269  0.24188860
+## 4   GKH15     GKH10           19981  0.35573265
+## 5   GKH16     GKH10           19711 -0.38907401
+## 6   GKH17     GKH10           20070  0.06899419
+## 7   GKH18     GKH10           20266  0.35056133
+## 8   GKH19     GKH10           19816 -0.07234724
+## 9    GKH1     GKH10           19237 -0.59056521
+## 10  GKH21     GKH10           19750 -0.12691211
+## 11  GKH22     GKH10           19927  0.34286467
+## 12  GKH23     GKH10           20117  0.29801054
+## 13  GKH24     GKH10           19967  0.07019901
+## 14  GKH25     GKH10           19366  0.03472548
+## 15  GKH26     GKH10           19941  0.25531603
+## 16  GKH27     GKH10           19830  0.18828123
+## 17  GKH28     GKH10           19955  0.21254464
+## 18  GKH29     GKH10           19883  0.02431566
+## 19   GKH2     GKH10           20013  0.22925647
+## 20  GKH30     GKH10           19741  0.08156224
+## 21  GKH32     GKH10           19815  0.28801676
+## 22  GKH33     GKH10           19598  0.03957772
+## 23   GKH3     GKH10           19692  0.32950943
+## 24   GKH5     GKH10           20045  0.31194401
+## 25   GKH6     GKH10           20389  0.06413034
+## 26   GKH7     GKH10           19905 -0.12553088
+## 27   GKH8     GKH10           19697  0.38414349
+## 28   GKH9     GKH10           20211  0.26507067
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Samples with the largest shift of the cloud of points away from M = 0}
+\NormalTok{mva\_raw[}\FunctionTok{order}\NormalTok{(}\FunctionTok{abs}\NormalTok{(mva\_raw}\SpecialCharTok{$}\NormalTok{median\_M), }\AttributeTok{decreasing =} \ConstantTok{TRUE}\NormalTok{), ][}\DecValTok{1}\SpecialCharTok{:}\DecValTok{5}\NormalTok{, ]}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    sample reference n_genes_plotted   median_M
+## 9    GKH1     GKH10           19237 -0.5905652
+## 5   GKH16     GKH10           19711 -0.3890740
+## 27   GKH8     GKH10           19697  0.3841435
+## 4   GKH15     GKH10           19981  0.3557326
+## 7   GKH18     GKH10           20266  0.3505613
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\DocumentationTok{\#\# Preview of two MvA plots in the report }
+\CommentTok{\# the sample with the largest shift and the one closest to M = 0}
+\NormalTok{preview }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(mva\_raw}\SpecialCharTok{$}\NormalTok{sample[}\FunctionTok{which.max}\NormalTok{(}\FunctionTok{abs}\NormalTok{(mva\_raw}\SpecialCharTok{$}\NormalTok{median\_M))],}
+\NormalTok{             mva\_raw}\SpecialCharTok{$}\NormalTok{sample[}\FunctionTok{which.min}\NormalTok{(}\FunctionTok{abs}\NormalTok{(mva\_raw}\SpecialCharTok{$}\NormalTok{median\_M))])}
+
+\NormalTok{x\_ref }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(counts[, }\DecValTok{1}\NormalTok{] }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)}
+\NormalTok{x\_s   }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(counts[, preview] }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)          }\CommentTok{\# genes x 2 matrix (the two preview samples)}
+\NormalTok{A     }\OtherTok{\textless{}{-}}\NormalTok{ (x\_s }\SpecialCharTok{+}\NormalTok{ x\_ref) }\SpecialCharTok{/} \DecValTok{2}                    \CommentTok{\# x\_ref is recycled down the columns}
+\NormalTok{M     }\OtherTok{\textless{}{-}}\NormalTok{ x\_s }\SpecialCharTok{{-}}\NormalTok{ x\_ref}
+\NormalTok{keep  }\OtherTok{\textless{}{-}}\NormalTok{ counts[, preview] }\SpecialCharTok{\textgreater{}} \DecValTok{0} \SpecialCharTok{|}\NormalTok{ counts[, }\DecValTok{1}\NormalTok{] }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+\NormalTok{xlim }\OtherTok{\textless{}{-}} \FunctionTok{range}\NormalTok{(A[keep])}
+\NormalTok{ylim }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\SpecialCharTok{{-}}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{) }\SpecialCharTok{*} \FunctionTok{max}\NormalTok{(}\FunctionTok{abs}\NormalTok{(M[keep]))}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{), }\AttributeTok{mar =} \FunctionTok{c}\NormalTok{(}\FloatTok{4.5}\NormalTok{, }\FloatTok{4.8}\NormalTok{, }\DecValTok{3}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\ControlFlowTok{for}\NormalTok{ (k }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(preview)) \{}
+\NormalTok{  ok }\OtherTok{\textless{}{-}}\NormalTok{ keep[, k]}
+  \FunctionTok{plot}\NormalTok{(A[ok, k], M[ok, k], }\AttributeTok{pch =} \StringTok{"."}\NormalTok{, }\AttributeTok{cex =} \DecValTok{2}\NormalTok{, }\AttributeTok{xlim =}\NormalTok{ xlim, }\AttributeTok{ylim =}\NormalTok{ ylim,}
+       \AttributeTok{col =} \FunctionTok{adjustcolor}\NormalTok{(}\StringTok{"black"}\NormalTok{, }\AttributeTok{alpha.f =} \FloatTok{0.4}\NormalTok{),}
+       \AttributeTok{xlab =} \StringTok{"A = (log2(r\_sample + 1) + log2(r\_ref + 1)) / 2"}\NormalTok{,}
+       \AttributeTok{ylab =} \StringTok{"M = log2(r\_sample + 1) {-} log2(r\_ref + 1)"}\NormalTok{,}
+       \AttributeTok{main =} \FunctionTok{paste}\NormalTok{(preview[k], }\StringTok{"vs"}\NormalTok{, }\FunctionTok{colnames}\NormalTok{(counts)[}\DecValTok{1}\NormalTok{]))}
+  \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/mva-plots-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Part 3 - TMM
+normalization}\label{part-3---tmm-normalization}
+
+Implement by yourself and investigate the TMM normalization procedure
+discussed during the lectures. Do not use existing R packages to perform
+the calculations.
+
+Your analysis must include:
+
+\begin{itemize}
+\tightlist
+\item
+  Calculation of library sizes.
+\item
+  Calculation of TMM normalization factors.
+\item
+  Reporting and interpretation of these factors.
+\item
+  Calculation of normalized expression values suitable for exploratory
+  comparisons.
+\item
+  MvA plots before and after normalization.
+\end{itemize}
+
+Questions:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  What problem is TMM designed to address?
+\item
+  How are the normalization factors estimated?
+\item
+  Why are extreme M and A values excluded or downweighted?
+\item
+  What differences do you observe between the MvA plots before and after
+  normalization?
+\item
+  Does TMM normalization necessarily remove all differences between
+  samples?
+\item
+  Explain the distinction between normalized expression values used for
+  visualization and the raw counts used for differential expression
+  modelling.
+\end{enumerate}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# see slides 46{-}53}
+
+\CommentTok{\# Raw count matrix: genes in rows, samples in columns}
+\NormalTok{counts }\OtherTok{\textless{}{-}} \FunctionTok{as.matrix}\NormalTok{(counts)}
+
+\CommentTok{\# STEP 1 {-} Calculate library sizes}
+
+\NormalTok{n }\OtherTok{\textless{}{-}} \FunctionTok{colSums}\NormalTok{(counts)}
+
+\CommentTok{\# Select the reference sample with library size closest to the median, as suggested in slide 51}
+\NormalTok{ref }\OtherTok{\textless{}{-}} \FunctionTok{which.min}\NormalTok{(}\FunctionTok{abs}\NormalTok{(n }\SpecialCharTok{{-}} \FunctionTok{median}\NormalTok{(n)))}
+
+\CommentTok{\# Display library sizes and selected reference}
+\FunctionTok{print}\NormalTok{(n)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    GKH10    GKH11    GKH12    GKH14    GKH15    GKH16    GKH17    GKH18 
+## 17954865 18018400 22098995 20707608 23538481 13980077 21642137 22472123 
+##    GKH19     GKH1    GKH21    GKH22    GKH23    GKH24    GKH25    GKH26 
+## 17594439 13249936 18988335 21960022 21409608 19191611 19184465 20790693 
+##    GKH27    GKH28    GKH29     GKH2    GKH30    GKH32    GKH33     GKH3 
+## 20288409 20275153 18393339 21204229 19795090 22194193 19862850 24514576 
+##     GKH5     GKH6     GKH7     GKH8     GKH9 
+## 22828252 17487189 15554266 25159132 20202260
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cat}\NormalTok{(}\StringTok{"Reference sample:"}\NormalTok{, }\FunctionTok{colnames}\NormalTok{(counts)[ref], }\StringTok{"}\SpecialCharTok{\textbackslash{}n}\StringTok{"}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+## Reference sample: GKH28
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# STEP 2 {-} Calculate M and A }
+
+\NormalTok{calculate\_MA }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(r1, r2, n1, n2) \{}
+
+  \CommentTok{\#Genes with zero counts in either the sample or the reference were excluded from TMM factor estimation, following the original TMM procedure described by Robinson and Oshlack (2010). This is necessary because log{-}ratios cannot be calculated when one of the counts is zero.}
+  
+  \CommentTok{\#prof on slide: If there are genes with expression 0 on the dataset, you can add 1 (to all data) before taking the log and performing normalization {-}\textgreater{} but it was for the visualization of data, AND adding 1 can artificially change the ratios, especially for lowly expressed genes}
+\NormalTok{  valid }\OtherTok{\textless{}{-}}\NormalTok{ r1 }\SpecialCharTok{\textgreater{}} \DecValTok{0} \SpecialCharTok{\&}\NormalTok{ r2 }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+  \CommentTok{\# Account for library sizes}
+\NormalTok{  r1 }\OtherTok{\textless{}{-}}\NormalTok{ r1[valid] }\SpecialCharTok{/}\NormalTok{ n1}
+\NormalTok{  r2 }\OtherTok{\textless{}{-}}\NormalTok{ r2[valid] }\SpecialCharTok{/}\NormalTok{ n2}
+
+  \CommentTok{\# Log{-}ratio {-}\textgreater{} If M = 0, the gene has the same relative abundance in both samples.  If M is positive, the relative abundance is higher in the sample being compared to the reference.}
+\NormalTok{  M }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(r1) }\SpecialCharTok{{-}} \FunctionTok{log2}\NormalTok{(r2)}
+
+  \CommentTok{\# Average log{-}expression {-}\textgreater{} A represents the average abundance of the two samples on the logarithmic scale. It\textquotesingle{}s useful for spotting genes with very low or very high abundance, which can be excluded during trimming.}
+  
+\NormalTok{  A }\OtherTok{\textless{}{-}}\NormalTok{ (}\FunctionTok{log2}\NormalTok{(r1) }\SpecialCharTok{+} \FunctionTok{log2}\NormalTok{(r2)) }\SpecialCharTok{/} \DecValTok{2}
+
+  \FunctionTok{return}\NormalTok{(}\FunctionTok{data.frame}\NormalTok{(M, A))}
+\NormalTok{\}}
+
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 3 {-} Trim extreme M and A values (slides 46{-}47 and 53)}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# Why do we perform trimming?}
+\CommentTok{\# We need to avoid letting some genes overly influence}
+\CommentTok{\# the normalization.}
+\CommentTok{\#}
+\CommentTok{\# For M{-}values: very positive or negative values may belong}
+\CommentTok{\# to strongly differentially expressed genes. We do not want}
+\CommentTok{\# a few genes to determine the global normalization factor.}
+\CommentTok{\#}
+\CommentTok{\# For A{-}values: at low intensities the signal is very noisy,}
+\CommentTok{\# while at higher intensities there are fewer observations.}
+
+
+\CommentTok{\# STEP 3A {-} Trimming function}
+
+\CommentTok{\# The slides do not specify numerical trimming thresholds.}
+\CommentTok{\#}
+\CommentTok{\# Robinson and Oshlack (2010) proposed default trimming}
+\CommentTok{\# proportions of 30\% per tail for M and 5\% per tail for A.}
+\CommentTok{\#}
+\CommentTok{\# However, the authors also state that these settings can}
+\CommentTok{\# be adapted to a given experiment.}
+\CommentTok{\#}
+\CommentTok{\# Therefore, we investigate different trimming proportions}
+\CommentTok{\# rather than assuming that the standard ones are necessarily}
+\CommentTok{\# optimal for our dataset.}
+\CommentTok{\#}
+\CommentTok{\# Reference:}
+\CommentTok{\# Robinson and Oshlack (2010).}
+\CommentTok{\# A scaling normalization method for differential expression}
+\CommentTok{\# analysis of RNA{-}seq data.}
+\CommentTok{\# https://doi.org/10.1186/gb{-}2010{-}11{-}3{-}r25}
+
+
+\NormalTok{trim\_MA }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(MA, }\AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{, }\AttributeTok{A\_trim =} \FloatTok{0.05}\NormalTok{) \{}
+
+\NormalTok{  M }\OtherTok{\textless{}{-}}\NormalTok{ MA}\SpecialCharTok{$}\NormalTok{M}
+\NormalTok{  A }\OtherTok{\textless{}{-}}\NormalTok{ MA}\SpecialCharTok{$}\NormalTok{A}
+
+\NormalTok{  n\_genes }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(M)}
+
+\NormalTok{  M\_rank }\OtherTok{\textless{}{-}} \FunctionTok{rank}\NormalTok{(M)}
+\NormalTok{  A\_rank }\OtherTok{\textless{}{-}} \FunctionTok{rank}\NormalTok{(A)}
+
+\NormalTok{  keep }\OtherTok{\textless{}{-}}\NormalTok{ M\_rank }\SpecialCharTok{\textgreater{}} \FunctionTok{floor}\NormalTok{(n\_genes }\SpecialCharTok{*}\NormalTok{ M\_trim) }\SpecialCharTok{\&}
+\NormalTok{          M\_rank }\SpecialCharTok{\textless{}=}\NormalTok{ n\_genes }\SpecialCharTok{{-}} \FunctionTok{floor}\NormalTok{(n\_genes }\SpecialCharTok{*}\NormalTok{ M\_trim) }\SpecialCharTok{\&}
+\NormalTok{          A\_rank }\SpecialCharTok{\textgreater{}} \FunctionTok{floor}\NormalTok{(n\_genes }\SpecialCharTok{*}\NormalTok{ A\_trim) }\SpecialCharTok{\&}
+\NormalTok{          A\_rank }\SpecialCharTok{\textless{}=}\NormalTok{ n\_genes }\SpecialCharTok{{-}} \FunctionTok{floor}\NormalTok{(n\_genes }\SpecialCharTok{*}\NormalTok{ A\_trim)}
+
+  \FunctionTok{return}\NormalTok{(keep)}
+\NormalTok{\}}
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 3B {-} Investigate different trimming proportions}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# We investigate the effect of M and A trimming separately.}
+\CommentTok{\#}
+\CommentTok{\# Experiment 1: vary M trimming while keeping A fixed at 5\%.}
+\CommentTok{\# Experiment 2: vary A trimming while keeping M fixed at 30\%.}
+
+\NormalTok{M\_values }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\FloatTok{0.10}\NormalTok{, }\FloatTok{0.20}\NormalTok{, }\FloatTok{0.30}\NormalTok{, }\FloatTok{0.40}\NormalTok{)}
+\NormalTok{A\_values }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\FloatTok{0.05}\NormalTok{, }\FloatTok{0.10}\NormalTok{, }\FloatTok{0.15}\NormalTok{, }\FloatTok{0.20}\NormalTok{)}
+
+\CommentTok{\# Compare one non{-}reference sample with the reference}
+\CommentTok{\# for illustrative purposes.}
+
+\NormalTok{k }\OtherTok{\textless{}{-}} \FunctionTok{setdiff}\NormalTok{(}\FunctionTok{seq\_len}\NormalTok{(}\FunctionTok{ncol}\NormalTok{(counts)), ref)[}\DecValTok{1}\NormalTok{]}
+
+\NormalTok{MA }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_MA}\NormalTok{(}
+\NormalTok{  counts[, k],}
+\NormalTok{  counts[, ref],}
+\NormalTok{  n[k],}
+\NormalTok{  n[ref]}
+\NormalTok{)}
+
+\CommentTok{\# Experiment 1 {-} Different M trimming proportions}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{3}\NormalTok{))}
+
+\ControlFlowTok{for}\NormalTok{ (m }\ControlFlowTok{in}\NormalTok{ M\_values) \{}
+
+\NormalTok{  keep }\OtherTok{\textless{}{-}} \FunctionTok{trim\_MA}\NormalTok{(MA, }\AttributeTok{M\_trim =}\NormalTok{ m, }\AttributeTok{A\_trim =} \FloatTok{0.05}\NormalTok{)}
+
+  \FunctionTok{plot}\NormalTok{(}
+\NormalTok{    MA}\SpecialCharTok{$}\NormalTok{A, MA}\SpecialCharTok{$}\NormalTok{M,}
+    \AttributeTok{col =} \FunctionTok{ifelse}\NormalTok{(keep, }\StringTok{"steelblue"}\NormalTok{, }\StringTok{"grey80"}\NormalTok{),}
+    \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+    \AttributeTok{cex =} \FloatTok{0.3}\NormalTok{,}
+    \AttributeTok{xlab =} \StringTok{"A"}\NormalTok{,}
+    \AttributeTok{ylab =} \StringTok{"M"}\NormalTok{,}
+    \AttributeTok{main =} \FunctionTok{paste}\NormalTok{(}\StringTok{"M ="}\NormalTok{, m }\SpecialCharTok{*} \DecValTok{100}\NormalTok{, }\StringTok{"\%, A = 5\%"}\NormalTok{)}
+\NormalTok{  )}
+
+  \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{)}
+
+\NormalTok{\}}
+
+\FunctionTok{plot.new}\NormalTok{()}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-1.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{legend}\NormalTok{(}
+  \StringTok{"center"}\NormalTok{,}
+  \AttributeTok{legend =} \FunctionTok{c}\NormalTok{(}\StringTok{"Retained genes"}\NormalTok{, }\StringTok{"Excluded genes"}\NormalTok{),}
+  \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"steelblue"}\NormalTok{, }\StringTok{"grey80"}\NormalTok{),}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{bty =} \StringTok{"n"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-2.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+
+\CommentTok{\# Experiment 2 {-} Different A trimming proportions}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{2}\NormalTok{, }\DecValTok{3}\NormalTok{))}
+
+\ControlFlowTok{for}\NormalTok{ (a }\ControlFlowTok{in}\NormalTok{ A\_values) \{}
+
+\NormalTok{  keep }\OtherTok{\textless{}{-}} \FunctionTok{trim\_MA}\NormalTok{(MA, }\AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{, }\AttributeTok{A\_trim =}\NormalTok{ a)}
+
+  \FunctionTok{plot}\NormalTok{(}
+\NormalTok{    MA}\SpecialCharTok{$}\NormalTok{A, MA}\SpecialCharTok{$}\NormalTok{M,}
+    \AttributeTok{col =} \FunctionTok{ifelse}\NormalTok{(keep, }\StringTok{"steelblue"}\NormalTok{, }\StringTok{"grey80"}\NormalTok{),}
+    \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+    \AttributeTok{cex =} \FloatTok{0.3}\NormalTok{,}
+    \AttributeTok{xlab =} \StringTok{"A"}\NormalTok{,}
+    \AttributeTok{ylab =} \StringTok{"M"}\NormalTok{,}
+    \AttributeTok{main =} \FunctionTok{paste}\NormalTok{(}\StringTok{"M = 30\%, A ="}\NormalTok{, a }\SpecialCharTok{*} \DecValTok{100}\NormalTok{, }\StringTok{"\%"}\NormalTok{)}
+\NormalTok{  )}
+
+  \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{)}
+
+\NormalTok{\}}
+
+\FunctionTok{plot.new}\NormalTok{()}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-3.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{legend}\NormalTok{(}
+  \StringTok{"center"}\NormalTok{,}
+  \AttributeTok{legend =} \FunctionTok{c}\NormalTok{(}\StringTok{"Retained genes"}\NormalTok{, }\StringTok{"Excluded genes"}\NormalTok{),}
+  \AttributeTok{col =} \FunctionTok{c}\NormalTok{(}\StringTok{"steelblue"}\NormalTok{, }\StringTok{"grey80"}\NormalTok{),}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{bty =} \StringTok{"n"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-4.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 3C {-} Number of retained genes}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# Evaluate how many genes are retained for each}
+\CommentTok{\# combination of trimming proportions.}
+
+\NormalTok{retained\_M }\OtherTok{\textless{}{-}} \FunctionTok{numeric}\NormalTok{(}\FunctionTok{length}\NormalTok{(M\_values))}
+\NormalTok{retained\_A }\OtherTok{\textless{}{-}} \FunctionTok{numeric}\NormalTok{(}\FunctionTok{length}\NormalTok{(A\_values))}
+
+\ControlFlowTok{for}\NormalTok{ (i }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(M\_values)) \{}
+
+\NormalTok{  retained\_M[i] }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{(}
+    \FunctionTok{trim\_MA}\NormalTok{(MA, }\AttributeTok{M\_trim =}\NormalTok{ M\_values[i], }\AttributeTok{A\_trim =} \FloatTok{0.05}\NormalTok{)}
+\NormalTok{  )}
+
+\NormalTok{\}}
+
+\ControlFlowTok{for}\NormalTok{ (i }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(A\_values)) \{}
+
+\NormalTok{  retained\_A[i] }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{(}
+    \FunctionTok{trim\_MA}\NormalTok{(MA, }\AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{, }\AttributeTok{A\_trim =}\NormalTok{ A\_values[i])}
+\NormalTok{  )}
+
+\NormalTok{\}}
+
+\CommentTok{\# Display results}
+
+\NormalTok{results\_M }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{M\_Trim\_Percent =}\NormalTok{ M\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+  \AttributeTok{A\_Trim\_Percent =} \DecValTok{5}\NormalTok{,}
+  \AttributeTok{Retained\_Genes =}\NormalTok{ retained\_M,}
+  \AttributeTok{Retained\_Percent =}\NormalTok{ retained\_M }\SpecialCharTok{/} \FunctionTok{nrow}\NormalTok{(MA) }\SpecialCharTok{*} \DecValTok{100}
+\NormalTok{)}
+
+\NormalTok{results\_A }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{M\_Trim\_Percent =} \DecValTok{30}\NormalTok{,}
+  \AttributeTok{A\_Trim\_Percent =}\NormalTok{ A\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+  \AttributeTok{Retained\_Genes =}\NormalTok{ retained\_A,}
+  \AttributeTok{Retained\_Percent =}\NormalTok{ retained\_A }\SpecialCharTok{/} \FunctionTok{nrow}\NormalTok{(MA) }\SpecialCharTok{*} \DecValTok{100}
+\NormalTok{)}
+
+\FunctionTok{print}\NormalTok{(results\_M)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   M_Trim_Percent A_Trim_Percent Retained_Genes Retained_Percent
+## 1              0              5          16040         89.98597
+## 2             10              5          13111         73.55400
+## 3             20              5           9786         54.90042
+## 4             30              5           6509         36.51613
+## 5             40              5           3296         18.49088
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{print}\NormalTok{(results\_A)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##   M_Trim_Percent A_Trim_Percent Retained_Genes Retained_Percent
+## 1             30              0           7131         40.00561
+## 2             30              5           6509         36.51613
+## 3             30             10           5847         32.80224
+## 4             30             15           5182         29.07153
+## 5             30             20           4503         25.26227
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Plot the percentage of retained genes}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+\FunctionTok{plot}\NormalTok{(}
+\NormalTok{  M\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+\NormalTok{  retained\_M }\SpecialCharTok{/} \FunctionTok{nrow}\NormalTok{(MA) }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{col =} \StringTok{"steelblue"}\NormalTok{,}
+  \AttributeTok{xlab =} \StringTok{"M trimming per tail (\%)"}\NormalTok{,}
+  \AttributeTok{ylab =} \StringTok{"Retained genes (\%)"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Effect of M trimming"}\NormalTok{,}
+  \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{100}\NormalTok{)}
+\NormalTok{)}
+
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =} \DecValTok{30}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+
+\FunctionTok{plot}\NormalTok{(}
+\NormalTok{  A\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+\NormalTok{  retained\_A }\SpecialCharTok{/} \FunctionTok{nrow}\NormalTok{(MA) }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{col =} \StringTok{"steelblue"}\NormalTok{,}
+  \AttributeTok{xlab =} \StringTok{"A trimming per tail (\%)"}\NormalTok{,}
+  \AttributeTok{ylab =} \StringTok{"Retained genes (\%)"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Effect of A trimming"}\NormalTok{,}
+  \AttributeTok{ylim =} \FunctionTok{c}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{100}\NormalTok{)}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-5.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =} \DecValTok{5}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-6.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+
+\CommentTok{\# TO DO {-} After calculating the TMM normalization factors:}
+\CommentTok{\# Investigate the stability of the factors for different}
+\CommentTok{\# M and A trimming proportions across all samples.}
+\CommentTok{\#}
+\CommentTok{\# Evaluate the trade{-}off between normalization factor}
+\CommentTok{\# stability and the number of retained genes.}
+\CommentTok{\#}
+\CommentTok{\# Compare the results with the standard TMM configuration}
+\CommentTok{\# (M = 30\%, A = 5\%).}
+
+
+\CommentTok{\# STEP 4 {-} Weighted trimmed mean (slide 47)}
+
+\CommentTok{\# Why do we use a weighted mean instead of a simple mean?}
+\CommentTok{\#}
+\CommentTok{\# Not all M{-}values are equally reliable.}
+\CommentTok{\# Genes with low read counts generally have higher uncertainty}
+\CommentTok{\# in their estimated log{-}ratios than genes with high read counts.}
+\CommentTok{\#}
+\CommentTok{\# As suggested in slide 47, we use weights that are inversely}
+\CommentTok{\# proportional to the variance of the log{-}ratios.}
+\CommentTok{\#}
+\CommentTok{\# High variance {-}\textgreater{} Low weight}
+\CommentTok{\# Low variance  {-}\textgreater{} High weight}
+\CommentTok{\#}
+\CommentTok{\# This reduces the contribution of less reliable M{-}values}
+\CommentTok{\# to the estimation of the scaling factor (SF).}
+
+
+\NormalTok{calculate\_SF }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(r1, r2, n1, n2,}
+                         \AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{, }\AttributeTok{A\_trim =} \FloatTok{0.05}\NormalTok{) \{}
+
+  \CommentTok{\# Exclude genes with zero counts in either sample,}
+  \CommentTok{\# as explained in Step 2.}
+
+\NormalTok{  valid }\OtherTok{\textless{}{-}}\NormalTok{ r1 }\SpecialCharTok{\textgreater{}} \DecValTok{0} \SpecialCharTok{\&}\NormalTok{ r2 }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+  \CommentTok{\# Extract the raw counts of valid genes}
+\NormalTok{  y1 }\OtherTok{\textless{}{-}}\NormalTok{ r1[valid]}
+\NormalTok{  y2 }\OtherTok{\textless{}{-}}\NormalTok{ r2[valid]}
+
+
+  \CommentTok{\# Calculate M{-}values and A{-}values (Step 2)}
+  \CommentTok{\# accounting for differences in library sizes.}
+
+\NormalTok{  MA }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_MA}\NormalTok{(r1, r2, n1, n2)}
+
+
+  \CommentTok{\# Exclude extreme M{-}values and A{-}values (Step 3).}
+  \CommentTok{\# The trimming proportions are adjustable to allow}
+  \CommentTok{\# a sensitivity analysis of the normalization factors.}
+
+\NormalTok{  keep }\OtherTok{\textless{}{-}} \FunctionTok{trim\_MA}\NormalTok{(MA,}
+                  \AttributeTok{M\_trim =}\NormalTok{ M\_trim,}
+                  \AttributeTok{A\_trim =}\NormalTok{ A\_trim)}
+
+
+  \CommentTok{\# Approximate variance of log{-}ratios}
+  \CommentTok{\# n1 and n2: library sizes}
+  \CommentTok{\# y1 and y2: raw counts of each gene}
+
+\NormalTok{  v }\OtherTok{\textless{}{-}}\NormalTok{ (n1 }\SpecialCharTok{{-}}\NormalTok{ y1) }\SpecialCharTok{/}\NormalTok{ (n1 }\SpecialCharTok{*}\NormalTok{ y1) }\SpecialCharTok{+}
+\NormalTok{       (n2 }\SpecialCharTok{{-}}\NormalTok{ y2) }\SpecialCharTok{/}\NormalTok{ (n2 }\SpecialCharTok{*}\NormalTok{ y2)}
+
+
+  \CommentTok{\# Inverse{-}variance weights (slide 47)}
+  \CommentTok{\# Genes with lower variance receive higher weights.}
+
+\NormalTok{  w }\OtherTok{\textless{}{-}} \DecValTok{1} \SpecialCharTok{/}\NormalTok{ v}
+
+
+  \CommentTok{\# Exclude invalid weights to avoid numerical problems.}
+
+\NormalTok{  keep }\OtherTok{\textless{}{-}}\NormalTok{ keep }\SpecialCharTok{\&} \FunctionTok{is.finite}\NormalTok{(w) }\SpecialCharTok{\&}\NormalTok{ w }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+  \ControlFlowTok{if}\NormalTok{ (}\SpecialCharTok{!}\FunctionTok{any}\NormalTok{(keep)) \{}
+    \FunctionTok{stop}\NormalTok{(}\StringTok{"No valid genes remain after trimming."}\NormalTok{)}
+\NormalTok{  \}}
+
+
+  \CommentTok{\# Weighted trimmed mean of M{-}values (slide 47).}
+  \CommentTok{\# Only genes retained after trimming contribute}
+  \CommentTok{\# to the estimation of the scaling factor.}
+
+\NormalTok{  SF }\OtherTok{\textless{}{-}} \FunctionTok{sum}\NormalTok{(w[keep] }\SpecialCharTok{*}\NormalTok{ MA}\SpecialCharTok{$}\NormalTok{M[keep]) }\SpecialCharTok{/}
+        \FunctionTok{sum}\NormalTok{(w[keep])}
+
+
+  \CommentTok{\# Return the scaling factor on the log2 scale}
+
+  \FunctionTok{return}\NormalTok{(SF)}
+\NormalTok{\}}
+
+
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 5 {-} Calculate normalization factors (slide 51)}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# The selected reference sample remains unchanged by TMM.}
+\CommentTok{\# All other samples are compared individually with the reference.}
+\CommentTok{\#}
+\CommentTok{\# The scaling factor of the reference is 0 on the log2 scale,}
+\CommentTok{\# corresponding to a multiplicative factor of 1.}
+
+
+\CommentTok{\# STEP 5A {-} Calculate scaling factors for all samples}
+
+\NormalTok{n\_samples }\OtherTok{\textless{}{-}} \FunctionTok{ncol}\NormalTok{(counts)}
+
+\NormalTok{calculate\_all\_SF }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(}\AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{, }\AttributeTok{A\_trim =} \FloatTok{0.05}\NormalTok{) \{}
+
+\NormalTok{  SF }\OtherTok{\textless{}{-}} \FunctionTok{numeric}\NormalTok{(n\_samples)}
+
+  \CommentTok{\# The reference sample is not scaled}
+\NormalTok{  SF[ref] }\OtherTok{\textless{}{-}} \DecValTok{0}
+
+  \ControlFlowTok{for}\NormalTok{ (k }\ControlFlowTok{in} \FunctionTok{seq\_len}\NormalTok{(n\_samples)) \{}
+
+    \ControlFlowTok{if}\NormalTok{ (k }\SpecialCharTok{!=}\NormalTok{ ref) \{}
+
+\NormalTok{      SF[k] }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_SF}\NormalTok{(}
+\NormalTok{        counts[, k],}
+\NormalTok{        counts[, ref],}
+\NormalTok{        n[k],}
+\NormalTok{        n[ref],}
+        \AttributeTok{M\_trim =}\NormalTok{ M\_trim,}
+        \AttributeTok{A\_trim =}\NormalTok{ A\_trim}
+\NormalTok{      )}
+
+\NormalTok{    \}}
+\NormalTok{  \}}
+
+  \FunctionTok{names}\NormalTok{(SF) }\OtherTok{\textless{}{-}} \FunctionTok{colnames}\NormalTok{(counts)}
+
+  \FunctionTok{return}\NormalTok{(SF)}
+\NormalTok{\}}
+
+
+\CommentTok{\# Calculate scaling factors using the standard TMM thresholds}
+\CommentTok{\# proposed by Robinson and Oshlack (2010).}
+
+\NormalTok{SF }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_all\_SF}\NormalTok{(}
+  \AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{,}
+  \AttributeTok{A\_trim =} \FloatTok{0.05}
+\NormalTok{)}
+
+
+\CommentTok{\# Convert log2 scaling factors to multiplicative factors.}
+\CommentTok{\#}
+\CommentTok{\# SF = 0 {-}\textgreater{} scaling factor = 1}
+\CommentTok{\# SF \textgreater{} 0 {-}\textgreater{} scaling factor \textgreater{} 1}
+\CommentTok{\# SF \textless{} 0 {-}\textgreater{} scaling factor \textless{} 1}
+
+\NormalTok{scaling\_factors }\OtherTok{\textless{}{-}} \DecValTok{2}\SpecialCharTok{\^{}}\NormalTok{SF}
+
+
+\CommentTok{\# Calculate effective library sizes.}
+\CommentTok{\# These account for both sequencing depth and RNA composition.}
+
+\NormalTok{effective\_lib\_sizes }\OtherTok{\textless{}{-}}\NormalTok{ n }\SpecialCharTok{*}\NormalTok{ scaling\_factors}
+
+
+\CommentTok{\# Display normalization factors}
+
+\NormalTok{results }\OtherTok{\textless{}{-}} \FunctionTok{data.frame}\NormalTok{(}
+  \AttributeTok{Sample =} \FunctionTok{colnames}\NormalTok{(counts),}
+  \AttributeTok{Library\_Size =} \FunctionTok{as.numeric}\NormalTok{(n),}
+  \AttributeTok{SF =} \FunctionTok{as.numeric}\NormalTok{(SF),}
+  \AttributeTok{Scaling\_Factor =} \FunctionTok{as.numeric}\NormalTok{(scaling\_factors),}
+  \AttributeTok{Effective\_Library\_Size =} \FunctionTok{as.numeric}\NormalTok{(effective\_lib\_sizes)}
+\NormalTok{)}
+
+\FunctionTok{print}\NormalTok{(results)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##    Sample Library_Size            SF Scaling_Factor Effective_Library_Size
+## 1   GKH10     17954865 -5.030835e-02      0.9657299               17339550
+## 2   GKH11     18018400 -7.172442e-02      0.9515000               17144508
+## 3   GKH12     22098995 -1.103936e-01      0.9263353               20471079
+## 4   GKH14     20707608  7.446806e-05      1.0000516               20708677
+## 5   GKH15     23538481 -2.712921e-02      0.9813712               23099987
+## 6   GKH16     13980077 -3.355129e-02      0.9770124               13658708
+## 7   GKH17     21642137 -2.177840e-01      0.8598852               18609754
+## 8   GKH18     22472123 -9.183368e-03      0.9936548               22329533
+## 9   GKH19     17594439 -6.204890e-02      0.9579028               16853762
+## 10   GKH1     13249936 -2.503985e-02      0.9827935               13021950
+## 11  GKH21     18988335 -1.923200e-01      0.8751972               16618537
+## 12  GKH22     21960022  3.825676e-02      1.0268723               22550138
+## 13  GKH23     21409608  1.623198e-02      1.0113147               21651851
+## 14  GKH24     19191611 -4.570240e-02      0.9688180               18593179
+## 15  GKH25     19184465  6.321789e-02      1.0447935               20043805
+## 16  GKH26     20790693  1.284070e-02      1.0089402               20976566
+## 17  GKH27     20288409  1.549020e-03      1.0010743               20310204
+## 18  GKH28     20275153  0.000000e+00      1.0000000               20275153
+## 19  GKH29     18393339 -1.607702e-02      0.9889181               18189506
+## 20   GKH2     21204229 -8.602287e-03      0.9940551               21078172
+## 21  GKH30     19795090 -5.686776e-02      0.9613490               19029991
+## 22  GKH32     22194193 -1.359436e-02      0.9906214               21986042
+## 23  GKH33     19862850 -7.975706e-02      0.9462170               18794566
+## 24   GKH3     24514576 -1.030230e-01      0.9310800               22825031
+## 25   GKH5     22828252 -5.370012e-02      0.9634621               21994156
+## 26   GKH6     17487189  4.204341e-02      1.0295711               18004304
+## 27   GKH7     15554266  5.590864e-02      1.0395136               16168871
+## 28   GKH8     25159132 -6.389237e-02      0.9566795               24069226
+## 29   GKH9     20202260  4.792799e-02      1.0337791               20884675
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 5B {-} Sensitivity analysis of normalization factors}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# As introduced in Step 3, we investigate whether different}
+\CommentTok{\# trimming proportions substantially affect the estimated}
+\CommentTok{\# normalization factors.}
+\CommentTok{\#}
+\CommentTok{\# We vary one parameter at a time to isolate its influence.}
+\CommentTok{\#}
+\CommentTok{\# Experiment 1: vary M trimming while keeping A fixed at 5\%.}
+\CommentTok{\# Experiment 2: vary A trimming while keeping M fixed at 30\%.}
+
+
+\CommentTok{\# Experiment 1 {-} Effect of M trimming}
+
+\NormalTok{factors\_M }\OtherTok{\textless{}{-}} \FunctionTok{matrix}\NormalTok{(}
+  \ConstantTok{NA\_real\_}\NormalTok{,}
+  \AttributeTok{nrow =} \FunctionTok{length}\NormalTok{(M\_values),}
+  \AttributeTok{ncol =}\NormalTok{ n\_samples}
+\NormalTok{)}
+
+\FunctionTok{colnames}\NormalTok{(factors\_M) }\OtherTok{\textless{}{-}} \FunctionTok{colnames}\NormalTok{(counts)}
+\FunctionTok{rownames}\NormalTok{(factors\_M) }\OtherTok{\textless{}{-}} \FunctionTok{paste0}\NormalTok{(M\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{, }\StringTok{"\%"}\NormalTok{)}
+
+\ControlFlowTok{for}\NormalTok{ (i }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(M\_values)) \{}
+
+\NormalTok{  SF\_M }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_all\_SF}\NormalTok{(}
+    \AttributeTok{M\_trim =}\NormalTok{ M\_values[i],}
+    \AttributeTok{A\_trim =} \FloatTok{0.05}
+\NormalTok{  )}
+
+\NormalTok{  factors\_M[i, ] }\OtherTok{\textless{}{-}} \DecValTok{2}\SpecialCharTok{\^{}}\NormalTok{SF\_M}
+
+\NormalTok{\}}
+
+\FunctionTok{print}\NormalTok{(factors\_M)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##         GKH10     GKH11     GKH12     GKH14     GKH15     GKH16     GKH17
+## 0%  0.9720656 0.9820610 0.9429551 0.9954797 0.9614849 0.9743203 0.9010879
+## 10% 0.9704221 0.9643929 0.9381672 0.9847681 0.9662330 0.9656174 0.8745392
+## 20% 0.9665870 0.9614636 0.9308103 0.9968617 0.9778674 0.9732285 0.8671089
+## 30% 0.9657299 0.9515000 0.9263353 1.0000516 0.9813712 0.9770124 0.8598852
+## 40% 0.9652280 0.9483099 0.9216485 1.0015389 0.9767065 0.9794725 0.8583413
+##         GKH18     GKH19      GKH1     GKH21    GKH22    GKH23     GKH24
+## 0%  0.9976479 0.9587999 0.9748555 0.9316303 1.007064 1.008109 0.9797883
+## 10% 0.9857071 0.9516373 0.9825156 0.9038988 1.003772 1.001492 0.9720146
+## 20% 0.9884242 0.9572916 0.9834574 0.8853735 1.017635 1.009584 0.9710636
+## 30% 0.9936548 0.9579028 0.9827935 0.8751972 1.026872 1.011315 0.9688180
+## 40% 0.9933135 0.9585303 0.9815309 0.8688692 1.025857 1.015364 0.9647069
+##        GKH25     GKH26     GKH27 GKH28     GKH29      GKH2     GKH30     GKH32
+## 0%  1.015290 0.9945346 0.9949438     1 0.9723396 0.9940772 0.9821289 0.9700489
+## 10% 1.031125 1.0012519 0.9998018     1 0.9744838 0.9818060 0.9769365 0.9730431
+## 20% 1.039394 1.0070351 1.0022435     1 0.9840886 0.9904250 0.9660928 0.9826404
+## 30% 1.044794 1.0089402 1.0010743     1 0.9889181 0.9940551 0.9613490 0.9906214
+## 40% 1.045872 1.0086224 0.9979475     1 0.9938364 0.9920952 0.9613658 0.9933643
+##         GKH33      GKH3      GKH5     GKH6     GKH7      GKH8     GKH9
+## 0%  0.9403350 0.9435317 0.9712976 1.026102 1.022573 0.9650376 1.002340
+## 10% 0.9417215 0.9401543 0.9666752 1.024677 1.022220 0.9617265 1.000167
+## 20% 0.9423040 0.9372934 0.9672333 1.028760 1.034340 0.9627697 1.022805
+## 30% 0.9462170 0.9310800 0.9634621 1.029571 1.039514 0.9566795 1.033779
+## 40% 0.9444644 0.9305562 0.9623652 1.031539 1.042895 0.9512906 1.037828
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Experiment 2 {-} Effect of A trimming}
+
+\NormalTok{factors\_A }\OtherTok{\textless{}{-}} \FunctionTok{matrix}\NormalTok{(}
+  \ConstantTok{NA\_real\_}\NormalTok{,}
+  \AttributeTok{nrow =} \FunctionTok{length}\NormalTok{(A\_values),}
+  \AttributeTok{ncol =}\NormalTok{ n\_samples}
+\NormalTok{)}
+
+\FunctionTok{colnames}\NormalTok{(factors\_A) }\OtherTok{\textless{}{-}} \FunctionTok{colnames}\NormalTok{(counts)}
+\FunctionTok{rownames}\NormalTok{(factors\_A) }\OtherTok{\textless{}{-}} \FunctionTok{paste0}\NormalTok{(A\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{, }\StringTok{"\%"}\NormalTok{)}
+
+\ControlFlowTok{for}\NormalTok{ (i }\ControlFlowTok{in} \FunctionTok{seq\_along}\NormalTok{(A\_values)) \{}
+
+\NormalTok{  SF\_A }\OtherTok{\textless{}{-}} \FunctionTok{calculate\_all\_SF}\NormalTok{(}
+    \AttributeTok{M\_trim =} \FloatTok{0.30}\NormalTok{,}
+    \AttributeTok{A\_trim =}\NormalTok{ A\_values[i]}
+\NormalTok{  )}
+
+\NormalTok{  factors\_A[i, ] }\OtherTok{\textless{}{-}} \DecValTok{2}\SpecialCharTok{\^{}}\NormalTok{SF\_A}
+
+\NormalTok{\}}
+
+\FunctionTok{print}\NormalTok{(factors\_A)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##         GKH10     GKH11     GKH12     GKH14     GKH15     GKH16     GKH17
+## 0%  0.9727706 0.9614484 0.9320081 0.9949746 0.9934097 0.9806709 0.8656091
+## 5%  0.9657299 0.9515000 0.9263353 1.0000516 0.9813712 0.9770124 0.8598852
+## 10% 0.9634547 0.9477604 0.9239703 1.0037781 0.9785479 0.9804996 0.8571135
+## 15% 0.9621423 0.9483382 0.9198995 1.0044464 0.9797694 0.9809871 0.8545154
+## 20% 0.9596159 0.9461062 0.9178354 1.0089233 0.9786759 0.9820052 0.8556130
+##         GKH18     GKH19      GKH1     GKH21    GKH22    GKH23     GKH24
+## 0%  0.9922694 0.9626875 0.9847978 0.8833209 1.023693 1.008847 0.9664981
+## 5%  0.9936548 0.9579028 0.9827935 0.8751972 1.026872 1.011315 0.9688180
+## 10% 0.9958811 0.9597134 0.9848219 0.8692362 1.029881 1.013216 0.9647855
+## 15% 0.9969432 0.9601626 0.9841614 0.8640978 1.033164 1.014969 0.9630718
+## 20% 0.9991565 0.9618686 0.9848584 0.8629767 1.034489 1.015726 0.9616901
+##        GKH25    GKH26     GKH27 GKH28     GKH29      GKH2     GKH30     GKH32
+## 0%  1.041172 1.001601 1.0068486     1 0.9896645 0.9926637 0.9650557 0.9929716
+## 5%  1.044794 1.008940 1.0010743     1 0.9889181 0.9940551 0.9613490 0.9906214
+## 10% 1.045725 1.008533 1.0003440     1 0.9919170 0.9918365 0.9614985 0.9946724
+## 15% 1.041015 1.009276 0.9977168     1 0.9944699 0.9908560 0.9602695 0.9972082
+## 20% 1.040491 1.008989 0.9952401     1 0.9952476 0.9890491 0.9593630 0.9996580
+##         GKH33      GKH3      GKH5     GKH6     GKH7      GKH8     GKH9
+## 0%  0.9433492 0.9370961 0.9701044 1.022516 1.031064 0.9613482 1.027065
+## 5%  0.9462170 0.9310800 0.9634621 1.029571 1.039514 0.9566795 1.033779
+## 10% 0.9454654 0.9289925 0.9619311 1.030441 1.045342 0.9516531 1.037487
+## 15% 0.9429183 0.9277265 0.9601510 1.031181 1.048372 0.9469669 1.038951
+## 20% 0.9428089 0.9249280 0.9606548 1.030018 1.051606 0.9417820 1.042608
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 5C {-} Visualize normalization factor stability}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# Stable normalization factors across different trimming}
+\CommentTok{\# proportions indicate that the estimates are relatively}
+\CommentTok{\# robust to the choice of trimming thresholds.}
+\CommentTok{\#}
+\CommentTok{\# Large variations indicate that the normalization factors}
+\CommentTok{\# are sensitive to the selected trimming proportions.}
+
+\NormalTok{sample\_colors }\OtherTok{\textless{}{-}} \FunctionTok{rainbow}\NormalTok{(n\_samples)}
+
+\CommentTok{\# Use the same y{-}axis limits for both experiments}
+\NormalTok{y\_limits }\OtherTok{\textless{}{-}} \FunctionTok{range}\NormalTok{(}\FunctionTok{c}\NormalTok{(factors\_M, factors\_A, }\DecValTok{1}\NormalTok{))}
+
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+
+\CommentTok{\# Effect of M trimming}
+
+\FunctionTok{matplot}\NormalTok{(}
+\NormalTok{  M\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+\NormalTok{  factors\_M,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{lty =} \DecValTok{1}\NormalTok{,}
+  \AttributeTok{col =}\NormalTok{ sample\_colors,}
+  \AttributeTok{xlab =} \StringTok{"M trimming per tail (\%)"}\NormalTok{,}
+  \AttributeTok{ylab =} \StringTok{"TMM normalization factor"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Effect of M trimming (A = 5\%)"}\NormalTok{,}
+  \AttributeTok{ylim =}\NormalTok{ y\_limits}
+\NormalTok{)}
+
+\CommentTok{\# Standard M trimming}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =} \DecValTok{30}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+
+\CommentTok{\# No additional normalization}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{1}\NormalTok{, }\AttributeTok{col =} \StringTok{"grey50"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+
+\FunctionTok{legend}\NormalTok{(}
+  \StringTok{"topright"}\NormalTok{,}
+  \AttributeTok{legend =} \FunctionTok{colnames}\NormalTok{(counts),}
+  \AttributeTok{col =}\NormalTok{ sample\_colors,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{lty =} \DecValTok{1}\NormalTok{,}
+  \AttributeTok{cex =} \FloatTok{0.7}\NormalTok{,}
+  \AttributeTok{bty =} \StringTok{"n"}
+\NormalTok{)}
+
+
+\CommentTok{\# Effect of A trimming}
+
+\FunctionTok{matplot}\NormalTok{(}
+\NormalTok{  A\_values }\SpecialCharTok{*} \DecValTok{100}\NormalTok{,}
+\NormalTok{  factors\_A,}
+  \AttributeTok{type =} \StringTok{"b"}\NormalTok{,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{lty =} \DecValTok{1}\NormalTok{,}
+  \AttributeTok{col =}\NormalTok{ sample\_colors,}
+  \AttributeTok{xlab =} \StringTok{"A trimming per tail (\%)"}\NormalTok{,}
+  \AttributeTok{ylab =} \StringTok{"TMM normalization factor"}\NormalTok{,}
+  \AttributeTok{main =} \StringTok{"Effect of A trimming (M = 30\%)"}\NormalTok{,}
+  \AttributeTok{ylim =}\NormalTok{ y\_limits}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-7.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Standard A trimming}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{v =} \DecValTok{5}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-8.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# No additional normalization}
+\FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{1}\NormalTok{, }\AttributeTok{col =} \StringTok{"grey50"}\NormalTok{, }\AttributeTok{lty =} \DecValTok{2}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-9.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{legend}\NormalTok{(}
+  \StringTok{"topright"}\NormalTok{,}
+  \AttributeTok{legend =} \FunctionTok{colnames}\NormalTok{(counts),}
+  \AttributeTok{col =}\NormalTok{ sample\_colors,}
+  \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+  \AttributeTok{lty =} \DecValTok{1}\NormalTok{,}
+  \AttributeTok{cex =} \FloatTok{0.7}\NormalTok{,}
+  \AttributeTok{bty =} \StringTok{"n"}
+\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-10.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+
+\CommentTok{\# The sensitivity analysis is evaluated together with the}
+\CommentTok{\# percentage of retained genes calculated in Step 3.}
+\CommentTok{\#}
+\CommentTok{\# The aim is to identify a reasonable compromise between}
+\CommentTok{\# normalization factor stability and the amount of}
+\CommentTok{\# information retained.}
+\CommentTok{\#}
+\CommentTok{\# The standard TMM configuration remains the baseline}
+\CommentTok{\# for comparison.}
+
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 6 {-} Normalized expression (slides 48{-}50)}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# Library size normalization accounts for differences}
+\CommentTok{\# in sequencing depth between samples.}
+\CommentTok{\#}
+\CommentTok{\# We calculate Counts Per Million (CPM) to obtain}
+\CommentTok{\# more interpretable expression values.}
+
+\NormalTok{expression }\OtherTok{\textless{}{-}} \FunctionTok{sweep}\NormalTok{(counts, }\DecValTok{2}\NormalTok{, n, }\StringTok{"/"}\NormalTok{) }\SpecialCharTok{*} \FloatTok{1e6}
+
+
+\CommentTok{\# Apply TMM global scaling to account for differences}
+\CommentTok{\# in RNA composition between samples.}
+\CommentTok{\#}
+\CommentTok{\# On the log2 scale, normalization corresponds to}
+\CommentTok{\# subtracting SF from the log{-}expression values.}
+\CommentTok{\#}
+\CommentTok{\# On the original scale, this is equivalent to dividing}
+\CommentTok{\# expression values by 2\^{}SF.}
+
+\NormalTok{normalized\_expression }\OtherTok{\textless{}{-}} \FunctionTok{sweep}\NormalTok{(}
+\NormalTok{  expression, }\DecValTok{2}\NormalTok{, scaling\_factors, }\StringTok{"/"}
+\NormalTok{)}
+
+\FunctionTok{print}\NormalTok{(}\FunctionTok{head}\NormalTok{(normalized\_expression))}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+##                GKH10       GKH11     GKH12      GKH14     GKH15      GKH16
+## 1          0.2306865  0.17498315  0.244247  0.5794672 0.3896106  0.8053470
+## 10         0.1153432  0.05832772  0.244247  0.7243341 0.3896106  0.8053470
+## 100        2.1338501  2.15812552  2.491320  2.9456252 2.3376637  0.7321337
+## 1000       0.0000000  0.00000000  0.000000  1.8349796 0.0000000  0.2196401
+## 10000     15.1099654 12.36547597 11.675007 11.3479003 5.8008692 11.3480719
+## 100008586  0.2883581  0.00000000  0.000000  0.0000000 0.0000000  0.0000000
+##               GKH17       GKH18     GKH19      GKH1      GKH21      GKH22
+## 1         0.0000000  0.22391870 0.4153375  0.000000  0.7220852  0.3104194
+## 10        0.0000000  0.04478374 0.2373357  0.000000  0.0000000  0.0000000
+## 100       0.7522937  0.89567481 2.7886950  0.000000  2.7078196  2.3059726
+## 1000      0.3761468  0.40305367 0.5933394  1.612662  0.4813901  0.0000000
+## 10000     6.6094373 10.56896279 8.2474170 13.362054 11.4330159 12.4167754
+## 100008586 0.0000000  0.00000000 0.0000000  0.000000  0.0000000  0.0000000
+##               GKH23     GKH24       GKH25      GKH26      GKH27     GKH28
+## 1         0.1847417  0.000000  0.00000000  0.0000000  0.0000000 0.0000000
+## 10        0.5080397  0.000000  0.00000000  0.2860335  0.0000000 0.0000000
+## 100       2.4016422  2.581592  4.73961900  1.7162008  1.2309083 1.2330363
+## 1000      0.1847417  0.000000  0.04989073  0.0000000  0.1969453 1.7262508
+## 10000     7.1587413 15.435769 25.09503532 13.3482284 15.6571541 8.3846470
+## 100008586 0.0000000  0.000000  0.00000000  0.0000000  0.0000000 0.7398218
+##               GKH29       GKH2      GKH30     GKH32     GKH33      GKH3
+## 1         0.6047443  0.0000000  0.0000000 0.2729004  0.000000  0.000000
+## 10        0.4398140  0.1423273  0.0000000 0.0000000  0.000000  0.000000
+## 100       2.0341399  2.0874676  0.7882295 1.2280519  1.330172  3.811605
+## 1000      3.5185122  0.1423273  0.7356809 3.5931888  3.937308  0.000000
+## 10000     8.7962805 13.6159816 16.8681112 8.0960458 11.439477 11.566249
+## 100008586 0.0000000  0.0000000  0.0000000 0.0000000  0.000000  0.000000
+##                 GKH5      GKH6       GKH7      GKH8     GKH9
+## 1          0.4546662 0.0000000  0.0000000 0.5816556 0.095764
+## 10         0.1363999 0.1666268  0.0000000 0.3323746 0.335174
+## 100        0.7274660 1.9439796  0.4947779 0.2908278 1.627988
+## 1000       0.0000000 0.2777114  0.0000000 0.0000000 0.239410
+## 10000     12.3214546 7.8870031 11.3798916 6.1489305 9.576400
+## 100008586  0.9093324 0.8331341  0.0000000 0.0000000 0.000000
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Calculate log2{-}transformed normalized expression}
+\CommentTok{\# for exploratory analyses and visualization.}
+\CommentTok{\#}
+\CommentTok{\# A pseudocount of 1 is added to avoid undefined}
+\CommentTok{\# logarithms for genes with zero expression.}
+\CommentTok{\#}
+\CommentTok{\# This pseudocount is not used for TMM factor estimation.}
+
+\NormalTok{logCPM }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(normalized\_expression }\SpecialCharTok{+} \DecValTok{1}\NormalTok{)}
+
+
+\CommentTok{\# Normalized expression values are suitable for}
+\CommentTok{\# exploratory comparisons between samples.}
+\CommentTok{\#}
+\CommentTok{\# However, the original raw counts must be preserved}
+\CommentTok{\# for count{-}based differential expression modelling,}
+\CommentTok{\# together with the appropriate normalization factors.}
+
+
+\CommentTok{\# ============================================================}
+\CommentTok{\# STEP 7 {-} MvA plots before and after TMM normalization}
+\CommentTok{\# (slides 37 and 45)}
+\CommentTok{\# ============================================================}
+
+\CommentTok{\# MvA plots allow us to investigate whether systematic}
+\CommentTok{\# differences between samples are reduced by TMM.}
+\CommentTok{\#}
+\CommentTok{\# Each sample is compared with the reference selected}
+\CommentTok{\# in Step 1.}
+\CommentTok{\#}
+\CommentTok{\# Before TMM: expression values are corrected only}
+\CommentTok{\# for library size (CPM).}
+\CommentTok{\#}
+\CommentTok{\# After TMM: expression values are corrected for both}
+\CommentTok{\# library size and RNA composition.}
+
+
+\ControlFlowTok{for}\NormalTok{ (k }\ControlFlowTok{in} \FunctionTok{seq\_len}\NormalTok{(n\_samples)) \{}
+
+  \CommentTok{\# Skip the reference sample}
+  \ControlFlowTok{if}\NormalTok{ (k }\SpecialCharTok{==}\NormalTok{ ref) }\ControlFlowTok{next}
+
+
+  \CommentTok{\# Use the same genes before and after normalization.}
+  \CommentTok{\# Genes with zero counts are excluded to avoid}
+  \CommentTok{\# undefined logarithms, as in Step 2.}
+
+\NormalTok{  valid }\OtherTok{\textless{}{-}}\NormalTok{ counts[, k] }\SpecialCharTok{\textgreater{}} \DecValTok{0} \SpecialCharTok{\&}\NormalTok{ counts[, ref] }\SpecialCharTok{\textgreater{}} \DecValTok{0}
+
+
+  \CommentTok{\# Before TMM normalization}
+
+\NormalTok{  r1 }\OtherTok{\textless{}{-}}\NormalTok{ expression[valid, k]}
+\NormalTok{  r2 }\OtherTok{\textless{}{-}}\NormalTok{ expression[valid, ref]}
+
+\NormalTok{  M\_before }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(r1) }\SpecialCharTok{{-}} \FunctionTok{log2}\NormalTok{(r2)}
+
+\NormalTok{  A\_before }\OtherTok{\textless{}{-}}\NormalTok{ (}\FunctionTok{log2}\NormalTok{(r1) }\SpecialCharTok{+} \FunctionTok{log2}\NormalTok{(r2)) }\SpecialCharTok{/} \DecValTok{2}
+
+
+  \CommentTok{\# After TMM normalization}
+
+\NormalTok{  r1\_norm }\OtherTok{\textless{}{-}}\NormalTok{ normalized\_expression[valid, k]}
+\NormalTok{  r2\_norm }\OtherTok{\textless{}{-}}\NormalTok{ normalized\_expression[valid, ref]}
+
+\NormalTok{  M\_after }\OtherTok{\textless{}{-}} \FunctionTok{log2}\NormalTok{(r1\_norm) }\SpecialCharTok{{-}} \FunctionTok{log2}\NormalTok{(r2\_norm)}
+
+\NormalTok{  A\_after }\OtherTok{\textless{}{-}}\NormalTok{ (}\FunctionTok{log2}\NormalTok{(r1\_norm) }\SpecialCharTok{+} \FunctionTok{log2}\NormalTok{(r2\_norm)) }\SpecialCharTok{/} \DecValTok{2}
+
+
+  \CommentTok{\# Use identical axis limits before and after}
+  \CommentTok{\# normalization to ensure a fair visual comparison.}
+
+\NormalTok{  x\_limits }\OtherTok{\textless{}{-}} \FunctionTok{range}\NormalTok{(}\FunctionTok{c}\NormalTok{(A\_before, A\_after))}
+
+\NormalTok{  y\_limits }\OtherTok{\textless{}{-}} \FunctionTok{range}\NormalTok{(}\FunctionTok{c}\NormalTok{(M\_before, M\_after, }\DecValTok{0}\NormalTok{))}
+
+
+  \CommentTok{\# Display the two MvA plots side by side}
+
+  \FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{2}\NormalTok{))}
+
+
+  \CommentTok{\# Before TMM}
+
+  \FunctionTok{plot}\NormalTok{(}
+\NormalTok{    A\_before, M\_before,}
+    \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+    \AttributeTok{cex =} \FloatTok{0.3}\NormalTok{,}
+    \AttributeTok{col =} \StringTok{"grey40"}\NormalTok{,}
+    \AttributeTok{main =} \FunctionTok{paste}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts)[k], }\StringTok{"{-} Before TMM"}\NormalTok{),}
+    \AttributeTok{xlab =} \StringTok{"A"}\NormalTok{,}
+    \AttributeTok{ylab =} \StringTok{"M"}\NormalTok{,}
+    \AttributeTok{xlim =}\NormalTok{ x\_limits,}
+    \AttributeTok{ylim =}\NormalTok{ y\_limits}
+\NormalTok{  )}
+
+  \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+
+
+  \CommentTok{\# After TMM}
+
+  \FunctionTok{plot}\NormalTok{(}
+\NormalTok{    A\_after, M\_after,}
+    \AttributeTok{pch =} \DecValTok{16}\NormalTok{,}
+    \AttributeTok{cex =} \FloatTok{0.3}\NormalTok{,}
+    \AttributeTok{col =} \StringTok{"steelblue"}\NormalTok{,}
+    \AttributeTok{main =} \FunctionTok{paste}\NormalTok{(}\FunctionTok{colnames}\NormalTok{(counts)[k], }\StringTok{"{-} After TMM"}\NormalTok{),}
+    \AttributeTok{xlab =} \StringTok{"A"}\NormalTok{,}
+    \AttributeTok{ylab =} \StringTok{"M"}\NormalTok{,}
+    \AttributeTok{xlim =}\NormalTok{ x\_limits,}
+    \AttributeTok{ylim =}\NormalTok{ y\_limits}
+\NormalTok{  )}
+
+  \FunctionTok{abline}\NormalTok{(}\AttributeTok{h =} \DecValTok{0}\NormalTok{, }\AttributeTok{col =} \StringTok{"red"}\NormalTok{, }\AttributeTok{lwd =} \DecValTok{2}\NormalTok{)}
+
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-11.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-12.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-13.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-14.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-15.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-16.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-17.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-18.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-19.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-20.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-21.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-22.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-23.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-24.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-25.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-26.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-27.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-28.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-29.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-30.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-31.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-32.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-33.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-34.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-35.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-36.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-37.pdf}}
+\pandocbounded{\includegraphics[keepaspectratio]{CG_Homework2_files/figure-latex/tmm-normalization-38.pdf}}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{par}\NormalTok{(}\AttributeTok{mfrow =} \FunctionTok{c}\NormalTok{(}\DecValTok{1}\NormalTok{, }\DecValTok{1}\NormalTok{))}
+
+
+\CommentTok{\# TMM normalization aims to reduce systematic shifts}
+\CommentTok{\# in the distribution of M{-}values.}
+\CommentTok{\#}
+\CommentTok{\# However, normalization does not necessarily remove}
+\CommentTok{\# all differences between samples, since genuine}
+\CommentTok{\# biological differences should be preserved.}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Answers to the questions}\label{answers-to-the-questions}
+
+\subsubsection{1. What problem is TMM designed to
+address?}\label{what-problem-is-tmm-designed-to-address}
+
+TMM (Trimmed Mean of M-values) normalization is designed to correct
+systematic differences in RNA-seq data arising from different sequencing
+depths and RNA composition across samples.
+
+Normalization based only on library size may not be sufficient. For
+example, if a small number of genes are highly expressed in one sample,
+they may account for a large proportion of the total reads, making other
+genes appear less expressed even when their actual expression has not
+changed.
+
+TMM addresses this problem by estimating a sample-specific scaling
+factor based on the expression ratios of a subset of genes. The
+underlying assumption is that most genes are not differentially
+expressed and that upregulated and downregulated genes are approximately
+balanced.
+
+\subsubsection{2. How are the normalization factors
+estimated?}\label{how-are-the-normalization-factors-estimated}
+
+First, the library size of each sample is calculated as the sum of its
+raw read counts. The sample with the library size closest to the median
+is selected as the reference to obtain a typical sequencing depth.
+
+Each remaining sample is compared with the reference according to the
+following procedure:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Genes with zero counts in either sample are excluded.
+\item
+  M-values (log-expression ratios) and A-values (average log-expression)
+  are calculated, accounting for library sizes.
+\item
+  Extreme M and A values are excluded through trimming.
+\item
+  The remaining M-values are weighted by the inverse of their estimated
+  variance.
+\item
+  The scaling factor is calculated as the weighted trimmed mean:
+\end{enumerate}
+
+\[
+SF_k = \frac{\sum_{i \in S_k} w_{ik} M_{ik}}
+{\sum_{i \in S_k} w_{ik}}
+\]
+
+where \(S_k\) is the set of retained genes and \(w_{ik}\) represents the
+inverse-variance weight.
+
+The multiplicative normalization factor is then obtained as:
+
+\[
+f_k = 2^{SF_k}
+\]
+
+The reference sample has a scaling factor of zero on the log2 scale,
+corresponding to a multiplicative factor of one.
+
+Following Robinson and Oshlack (2010), we use 30\% M trimming and 5\% A
+trimming per tail as the standard configuration. We also investigate
+different trimming proportions to assess the robustness of the estimated
+normalization factors.
+
+\subsubsection{3. Why are extreme M and A values excluded or
+downweighted?}\label{why-are-extreme-m-and-a-values-excluded-or-downweighted}
+
+Extreme values are excluded or downweighted to prevent a subset of genes
+from excessively influencing the estimation of the global normalization
+factor.
+
+\begin{itemize}
+\item
+  \textbf{Extreme M-values:} genes with very large positive or negative
+  log-ratios may be strongly differentially expressed. Including them
+  could bias the normalization factor.
+\item
+  \textbf{Extreme A-values:} genes with very low expression are
+  generally associated with greater uncertainty, while relatively few
+  genes are present at extremely high expression levels.
+\item
+  \textbf{Inverse-variance weighting:} even among the retained genes,
+  some M-values are more reliable than others. Genes with higher
+  estimated variance receive lower weights, reducing their contribution
+  to the normalization factor.
+\end{itemize}
+
+Combining trimming and weighting provides a more robust estimate of the
+systematic differences between samples.
+
+\subsubsection{4. What differences do you observe between the MvA plots
+before and after
+normalization?}\label{what-differences-do-you-observe-between-the-mva-plots-before-and-after-normalization}
+
+\emph{To be completed after running the analysis on the dataset.}
+
+\subsubsection{5. Does TMM normalization necessarily remove all
+differences between
+samples?}\label{does-tmm-normalization-necessarily-remove-all-differences-between-samples}
+
+No.~TMM normalization aims to correct systematic differences between
+samples rather than eliminate genuine biological variation.
+
+Since TMM applies a global scaling factor to each sample, all expression
+values within that sample are adjusted by the same multiplicative
+factor. Consequently, the MvA point cloud is shifted without changing
+its overall shape.
+
+Because the reference sample remains fixed, the effect of normalization
+on M and A values can be expressed as:
+
+\[
+M_{\text{after}} = M_{\text{before}} - SF_k
+\]
+
+\[
+A_{\text{after}} = A_{\text{before}} - \frac{SF_k}{2}
+\]
+
+Genes that are genuinely differentially expressed may still exhibit
+positive or negative M-values after normalization.
+
+Furthermore, TMM relies on assumptions about the distribution of
+differentially expressed genes. If these assumptions are violated, for
+example when a large proportion of genes are differentially expressed in
+the same direction, the estimated normalization factors may be less
+reliable.
+
+\subsubsection{6. Explain the distinction between normalized expression
+values used for visualization and the raw counts used for differential
+expression
+modelling.}\label{explain-the-distinction-between-normalized-expression-values-used-for-visualization-and-the-raw-counts-used-for-differential-expression-modelling.}
+
+Normalized expression values, such as TMM-normalized CPM and logCPM, are
+suitable for exploratory analyses and visualization because they account
+for differences in sequencing depth and RNA composition, making
+comparisons between samples more meaningful.
+
+In our implementation, normalized CPM values are calculated as:
+
+\[
+CPM_{ik}^{norm} = \frac{r_{ik}}{n_k f_k} \cdot 10^6
+\]
+
+where \(r_{ik}\) is the raw count of gene \(i\) in sample \(k\), \(n_k\)
+is the library size, and \(f_k\) is the multiplicative TMM normalization
+factor.
+
+For visualization, these values can also be log-transformed by adding a
+pseudocount to avoid undefined logarithms:
+
+\[
+logCPM_{ik} = \log_2(CPM_{ik}^{norm} + 1)
+\]
+
+However, differential expression methods based on count distributions,
+such as the negative binomial distribution, require the original raw
+counts to correctly model the relationship between the mean and the
+variance.
+
+Normalization is incorporated into the statistical model through
+normalization factors or effective library sizes:
+
+\[
+n_k^{eff} = n_k f_k
+\]
+
+Therefore, normalized expression values are used for exploratory
+comparisons, while raw counts are preserved for count-based differential
+expression modelling.
+
+\subsubsection{Reference}\label{reference}
+
+Robinson, M. D., and Oshlack, A. (2010). A scaling normalization method
+for differential expression analysis of RNA-seq data. \emph{Genome
+Biology}, 11, R25. \url{https://doi.org/10.1186/gb-2010-11-3-r25}
+
+\subsection{Part 4 - Differential expression analysis with
+edgeR}\label{part-4---differential-expression-analysis-with-edger}
+
+Use edgeR to investigate the effects of the experimental conditions on
+gene expression.
+
+\subsubsection{4.1 Design matrix and
+hypotheses}\label{design-matrix-and-hypotheses}
+
+Construct a statistical model that accounts for the relevant
+experimental factors. Explain your choice of design matrix and identify
+the biological meaning of its terms. Formulate the null and alternative
+hypotheses corresponding to the comparisons you intend to perform.
+
+\subsubsection{4.2 Differential expression
+tests}\label{differential-expression-tests}
+
+Perform analyses addressing the following questions:
+
+\begin{itemize}
+\tightlist
+\item
+  Which genes differ between asthmatic and non-asthmatic subjects at d2?
+\item
+  Which genes differ between asthmatic and non-asthmatic subjects at d7?
+\item
+  Is there evidence that the difference between asthmatic and
+  non-asthmatic subjects changes between d2 and d7?
+\end{itemize}
+
+For each analysis:
+
+\begin{itemize}
+\tightlist
+\item
+  Report the number of genes tested.
+\item
+  Calculate raw p-values and Benjamini--Hochberg adjusted p-values.
+\item
+  Report the number of significant genes using FDR ≤ 0.05.
+\item
+  Report log2 fold changes. Do you know what log2 fold changes are?
+\item
+  Identify the most relevant differentially expressed genes.
+\item
+  Generate suitable plots to summarize the results.
+\end{itemize}
+
+Questions:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Why is it important to consider both experimental factors?
+\item
+  What does an interaction between the factors mean biologically?
+\item
+  How does an interaction test differ from comparing the numbers of
+  significant genes at d2 and d7?
+\item
+  What assumptions and limitations should be considered when
+  interpreting the results?
+\end{enumerate}
+
+\subsection{Part 5 - Functional annotation and enrichment
+analysis}\label{part-5---functional-annotation-and-enrichment-analysis}
+
+Differential expression analysis identifies genes associated with
+experimental conditions. Functional enrichment analysis can help
+interpret these results in terms of biological processes.
+
+Choose one of the following approaches and justify your choice.
+
+\subsubsection{Option A - GO Over-Representation Analysis
+(ORA)}\label{option-a---go-over-representation-analysis-ora}
+
+Starting from a list of differentially expressed genes:
+
+\begin{itemize}
+\tightlist
+\item
+  Select an appropriate background gene universe.
+\item
+  Perform Gene Ontology enrichment analysis, focusing on Biological
+  Process terms.
+\item
+  Correct for multiple testing.
+\item
+  Identify and visualize relevant enriched terms.
+\item
+  Discuss at least two biologically interesting results.
+\end{itemize}
+
+\subsubsection{Option B - Gene Set Enrichment Analysis
+(GSEA)}\label{option-b---gene-set-enrichment-analysis-gsea}
+
+Starting from a ranked list of genes:
+
+\begin{itemize}
+\tightlist
+\item
+  Select and justify an appropriate ranking statistic.
+\item
+  Choose a gene-set collection.
+\item
+  Perform GSEA.
+\item
+  Report and visualize relevant enrichment results.
+\item
+  Discuss at least two biologically interesting gene sets and the genes
+  contributing to their enrichment.
+\end{itemize}
+
+\subsubsection{Suggested R resources}\label{suggested-r-resources}
+
+\begin{itemize}
+\tightlist
+\item
+  \href{https://bioconductor.org/packages/edgeR/}{edgeR}
+\item
+  \href{https://bioconductor.org/packages/clusterProfiler/}{clusterProfiler}
+\item
+  \href{https://bioconductor.org/packages/org.Hs.eg.db/}{org.Hs.eg.db}
+\item
+  \href{https://bioconductor.org/packages/fgsea/}{fgsea}
+\item
+  \href{https://cran.r-project.org/package=msigdbr}{msigdbr}
+\item
+  \href{https://bioconductor.org/packages/enrichplot/}{enrichplot}
+\end{itemize}
+
+If you believe an additional package is necessary, please discuss it
+with me before using it.
+
+Questions:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Why did you choose ORA or GSEA?
+\item
+  How does the selection of genes or ranking statistic affect the
+  results?
+\item
+  Can an enriched pathway be interpreted as a directly measured
+  biological activity?
+\item
+  Are your findings biologically consistent with the experimental
+  context?
+\end{enumerate}
+
+\subsection{What to submit}\label{what-to-submit}
+
+Each group must submit the following three files:
+
+Completed R Markdown file (.Rmd): Include all the R code used for the
+analysis, together with explanations of your methodological choices and
+interpretation of the results. The code should be reproducible using the
+provided datasets.
+
+HTML report (.html): The report generated by knitting your completed R
+Markdown file, including the results, figures, and discussion.
+
+Group presentation (.pptx or .pdf): A concise presentation (you will
+have 10 minutes) summarizing your analytical approach, the main results,
+and your conclusions. Focus on explaining and justifying your decisions
+rather than showing the details of the R code.
+
+Only one submission per group is required.
+
+All group members should contribute to the analysis and be prepared to
+explain the methods, results, and conclusions during the presentation
+and discussion.
+
+\subsection{Evaluation}\label{evaluation}
+
+This homework will contribute to your final exam grade. The evaluation
+will focus primarily on the scientific quality of your analysis: the
+appropriateness and justification of methodological choices, the
+correctness of the analysis, the interpretation of results, and your
+ability to critically discuss your findings.
+
+Code quality and reproducibility will also be considered, but advanced
+programming skills are not the main objective.
+
+\subsection{Presentation and
+discussion}\label{presentation-and-discussion}
+
+Each group will have 10 minutes to present its work, followed by
+questions and discussion.
+
+All group members must actively participate in the presentation and
+should be prepared to answer questions about any part of the analysis.
+
+\subsection{Reproducibility}\label{reproducibility}
+
+Your R Markdown file should run from beginning to end in a fresh R
+session, using the provided input files and relative file paths. Before
+submitting, restart R and verify that you can successfully generate the
+HTML report using Knit.
+
+Use only the R packages explicitly indicated in the homework
+instructions or provided in the course materials. This is intended to
+ensure that all groups work within a common methodological framework and
+that their analyses can be reproduced and evaluated consistently.
+
+If you believe an additional package is necessary, please discuss it
+with me before using it.
+
+\subsection{Use of AI tools}\label{use-of-ai-tools}
+
+You may use AI tools to support your learning, for example to understand
+unfamiliar R commands, clarify concepts, or help identify and correct
+errors in your code.
+
+However, AI should support your reasoning, not replace it. I strongly
+encourage you to first discuss problems within your group, consult the
+course materials, and try to develop your own solutions before turning
+to AI assistance.
+
+Remember that AI-generated code and explanations may be incorrect or
+inappropriate for the specific analysis. You are responsible for
+verifying any suggestions you use and for understanding and justifying
+all methodological choices and results.
+
+Please include a brief AI-use statement in your report, indicating
+whether you used AI tools and, if so, for which purposes (e.g.,
+understanding R syntax, debugging, statistical explanations, or code
+generation). You do not need to provide a complete history of your
+interactions.
+
+Your ability to explain and critically discuss your analysis during the
+presentation will be an important part of the evaluation.
+
+\end{document}

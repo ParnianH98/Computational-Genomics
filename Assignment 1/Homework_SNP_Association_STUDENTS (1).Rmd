@@ -1,0 +1,1824 @@
+---
+output:
+  pdf_document: default
+  html_document: default
+---
+
+---
+title: "From genotype data to association evidence"
+subtitle: "Group homework — instructions and report framework"
+author:
+  - "Francesca Zaccarin - 2156564"
+  - "Emil Sivic - 2210965"
+  - "Parnian Hatami - 2182902"
+  - "Nikolina Popadic - 2197869"
+  - "Zoe Gnoato - 2198888"
+output: 
+  pdf_document:
+    toc: true
+    number_sections: true
+header-includes:
+  - \usepackage{inputenc}
+  - \DeclareUnicodeCharacter{2212}{-}
+  - \DeclareUnicodeCharacter{2265}{\ensuremath{\ge}}
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. 
+
+
+# Your task
+
+Investigate which variants in the provided dataset show evidence of association with case/control status, and assess how data quality and linkage disequilibrium affect your conclusions.
+
+Complete the full workflow: inspect the data, perform sample and variant QC, test SNP–phenotype associations across all retained variants, correct for multiple testing, and interpret the results. 
+
+Build a reproducible analysis in R. You choose the packages, filtering thresholds, primary association method and visualisations. Justify consequential decisions. You are not required to implement standard statistical tests from scratch.
+
+This document contains instructions only. Add your own analysis, code and interpretation under the headings below
+
+# Data and scope
+
+You will receive two tab-separated files:
+
+- `study.tsv`: one individual per row; `sample_id`, `case_control` (0 = control, 1 = case), followed by SNP columns.
+- `variants.tsv`: SNP identifiers, chromosome, position and allele labels A1/A2.
+
+Genotypes are 0, 1 or 2 copies of allele A2; missing calls are `NA`. A2 is not necessarily the minor or risk allele. Match annotation to genotype columns by SNP identifier, not by assumed row order. Keep identifiers unchanged during import.
+
+Data are restricted to the chromosome 10. 
+
+
+
+# 1. Define the analysis before testing associations and inspect the data
+
+Write a short initial plan before inspecting association p-values. Specify your research question, proposed QC criteria, primary genetic model/test, handling of missing calls and sparse genotype counts, and multiple-testing approach.
+
+You may revise the plan after inspecting QC diagnostics. Record the reason for each revision. 
+
+**SHORT INITIAL PLAN**
+
+The scope of the analysis is investigating which variants in the provided dataset show evidence of association with case/control status, and assess how data quality and linkage disequilibrium affect our conclusions.
+After exploring the data, we plan to preprocess the data and test SNP associations in the following steps. Our QC workflow follows the general approach described by Anderson et al. (2010) and Marees et al. (2018).
+
+1. **SNP filtering**
+
+   - Assume that observed genotype calls are of good quality because no call-quality information is available.
+   - Remove monomorphic SNPs and SNPs with no observed genotypes.
+   - Remove SNPs with more than 5% missing genotypes.
+
+2. **Sample filtering**
+
+   - Remove individuals with more than 2% missing genotypes.
+   - Assume that individuals are unrelated.
+   - Assess ancestry and population structure with LD pruning (MAF $\geq 5\%$, window of 50 SNPs, step of 5 SNPs, $r^2 = 0.2$), followed by PCA after Patterson scaling (Patterson et al., 2006). Huang et al. (2025) use the same window size, step size and $r^2$ cutoff for PCA pruning. Our R implementation uses the window, step and pairwise $r^2$ parameters described in the PLINK 1.9 documentation.
+   - Examine heterozygosity rates within ancestry groups and flag or exclude individuals as appropriate.
+
+3. **Final SNP filtering**
+
+   - Remove SNPs with more than 2% missing genotypes.
+   - Remove SNPs with MAF below 1%.
+   - Test Hardy–Weinberg equilibrium in controls with a chi-squared test if its assumptions hold for every SNP, with the exact test otherwise. Investigate variants with $p < 10^{-6}$ for possible genotyping errors or other sources of bias and eventually remove those variants.
+   - Use Fisher's exact test to assess differential missingness between cases and controls. Eventually remove SNPs with significant test results ($p < 10^{-5}$).
+
+4. **SNP association testing**
+
+   - Test each retained SNP for association with case/control status using Pearson's chi-squared test of independence. Treat genotypes as categories of 0, 1 or 2 copies of A2.
+   - Exclude individuals with a missing genotype separately for each SNP.
+   - Omit unobserved genotype categories. Record SNPs as untestable if fewer than two genotype categories are observed or if only one phenotype group remains.
+   - Estimate p-values using 10,000 Monte Carlo simulations with a fixed seed if any expected cell count is below 5 or if the SNP has 100 or fewer individuals with observed genotypes. Otherwise, use the chi-squared approximation.
+   - Apply the Benjamini–Hochberg correction to all available p-values to control the false discovery rate at 5%. Count SNPs with adjusted p-values below 0.05 as discoveries.
+
+
+**Decision to explain:** What evidence would make you exclude an individual or a variant, and what would merely prompt further investigation?
+
+**Individual exclusion**
+
+- More than 2% missing genotype calls.
+
+**Variant exclusion**
+
+- Monomorphic SNP.
+- More than 2% missing genotype calls.
+- MAF below 1%.
+- Significant Hardy–Weinberg equilibrium test.
+- Significant differential missingness between cases and controls.
+
+
+**Evidence for further investigation**
+
+- Unusually low or high individual heterozygosity, which can indicate technical or biological differences.
+- Individual outliers in the PCA.
+
+
+
+Verify dimensions, unique identifiers, phenotype coding, genotype values and correspondence with annotation. Describe the numbers of cases and controls and the initial number of variants.
+
+
+
+
+# 2. Upload and Preprocess the data
+
+## Setup & Dependencies
+Install dependencies once in the R console before knitting. The installation
+chunk is not evaluated while rendering the report.
+
+```{r install-dependencies, eval=FALSE}
+install.packages(c("tidyverse", "data.table", "HardyWeinberg"))
+```
+
+```{r}
+#Dependencies
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(data.table))
+suppressPackageStartupMessages(library(HardyWeinberg))
+```
+
+
+```{r message = FALSE}
+
+# =====================================================================
+# STEP 1 - Data import and inspection
+# =====================================================================
+
+# ---- 1. Import --------------------
+study <- fread("study.tsv", sep = "\t", na.strings = "NA", data.table = FALSE, 
+               check.names = FALSE)
+variants <- fread("variants.tsv", sep = "\t", na.strings = "NA", data.table = FALSE, 
+                  check.names = FALSE)
+
+
+# ---- 2. Checking dimensions and identifiers -----------------------------------
+snp_cols <- setdiff(names(study), c("sample_id", "case_control"))
+
+cat("study.tsv   :", nrow(study), "rows x", ncol(study), "columns\n")
+cat("variants.tsv:", nrow(variants), "rows x", ncol(variants), "columns\n")
+cat("SNP columns in study.tsv:", length(snp_cols), "\n\n")
+
+id_checks <- data.frame(
+  check = c("sample_id duplicates",
+            "colomn names duplicates in study",
+            "snp_id duplicates in variants",
+            "sample_id missing/empty"),
+  n = c(sum(duplicated(study$sample_id)),
+        sum(duplicated(names(study))),
+        sum(duplicated(variants$snp_id)),
+        sum(is.na(study$sample_id) | study$sample_id == ""))
+)
+print(id_checks, row.names = FALSE)
+
+
+# ---- 3. Phenotype coding -----------------------------------------
+# Checking values
+cat("\nPhenotype (0 = control, 1 = case):\n")
+print(table(study$case_control, useNA = "ifany"))
+
+n_ind  <- nrow(study)
+n_case <- sum(study$case_control == 1)
+n_ctrl <- sum(study$case_control == 0)
+cat(sprintf("Individuals: %d (cases = %d, controls = %d; %.1f%% cases)\n",
+            n_ind, n_case, n_ctrl, 100 * n_case / n_ind))
+
+
+# ---- 4. Genotype matrix (0/1/2 copies of A2, NA = missing) -------
+# Converting genotype (SNPs) data from data.frame to matrix to simplify computation
+G <- as.matrix(study[, snp_cols])
+rownames(G) <- study$sample_id          # naming rows as in 'study'
+pheno <- setNames(study$case_control, study$sample_id)  # saving phenotype data with sample names
+rm(study)
+
+# Checking values
+obs_vals <- sort(unique(as.vector(G[!is.na(G)])))
+cat("\nObserved genotype values (NA excluded):", obs_vals, "\n")
+print(table(G, useNA = "ifany"))
+cat(sprintf("Global fraction of missing genotype: %.2f%%\n", 100 * mean(is.na(G))))
+
+
+# ---- 5. Correspondence with annotation (by ID, not position) ---------
+cat("\nSNPs in study but not in variants:", length(setdiff(snp_cols, variants$snp_id)), "\n")
+cat("SNPs in variants but not in study:", length(setdiff(variants$snp_id, snp_cols)), "\n")
+cat("Same order of rows/columns:",
+    identical(variants$snp_id, snp_cols), "\n")
+
+# Explicitly reordering variants annotation by columns of G, by ID
+# colnames(G) == snp_cols
+if(!identical(variants$snp_id, colnames(G))) variants <- variants[match(colnames(G), variants$snp_id), ]
+
+
+# ---- 6. Sanity check of annotation ---------------------------------
+cat("\nChromosome:\n");  print(table(variants$chromosome, useNA = "ifany"))
+cat("Alleles A1:\n");    print(table(variants$A1, useNA = "ifany"))
+cat("Alleles A2:\n");    print(table(variants$A2, useNA = "ifany"))
+cat("NA positions:", sum(is.na(variants$position)),
+    "| duplicates:", sum(duplicated(variants$position)),
+    "| ordered in ascending order:", !is.unsorted(variants$position), "\n")
+cat("SNP with A1 == A2:", sum(variants$A1 == variants$A2), "\n")  # checking errors
+
+
+# ---- 7. Summary table ----------------------------------
+initial_summary <- data.frame(
+  key = c("Individuals", "Cases", "Controls", "Initial variants (SNP)",
+           "Chromosome", "Positions interval (bp)"),
+  value = c(n_ind, n_case, n_ctrl, nrow(variants), paste(unique(variants$chromosome), collapse = ","),
+             paste(range(variants$position), collapse = " - "))
+)
+print(initial_summary, row.names = FALSE)
+
+
+```
+
+In this section, we explored the data and checked the correctness of dimensions, identifiers, correspondence with annotation, phenotype and genotype coding. No errors were found in the data.
+We are starting the QC pipeline with 494 subjects (267 cases, 227 controls, 54% cases) and 28 501 variants (chromosome 10: positions interval [101 955 - 135 323 432] bp). The global fraction of missing genotype found in ‘study.tsv’ is 1%.
+
+
+**Decision to explain:** Which QC pipeline have you chosen? Which QC choices had the largest practical effect? Why is that choice defensible?
+We followed the QC pipeline described in the initial plan. The filtering of SNPs due to missingness above 2% and MAF lower than 1% had the largest practical effect on the analysis because they removed more data in comparison to other QC criteria. This is defensible because a high percentage of missing data can compromise the reliability of the analyses and introduce bias into the genotype–phenotype association. In addition, we filter MAF below 1% in order to limit the inclusion of extremely rare variants, for which association tests may have limited statistical power.
+
+Choose and justify your thresholds; distinguish a diagnostic flag from an automatic exclusion. Consider how sample and variant filtering affect one another, and repeat relevant summaries after filtering. Handle variants with no observed genotypes explicitly.
+
+Provide a filtering log showing the order of operations and the numbers of individuals and variants retained after each step. Avoid counting the same exclusion twice. If a check removes nothing, report that result; exclusions are not a goal in themselves.
+
+```{r message = FALSE}
+
+# =====================================================================
+# STEP 2 - Quality control 
+#   1. Initial SNP filtering      (untestable SNPs, SNP missingness)
+#   2. Sample QC                  (missingness, ancestry check by PCA, heterozygosity
+#                                  evaluated within ancestry groups)
+#   3. Final SNP filtering        (missingness, MAF, HWE in controls, differential missingness)
+# =====================================================================
+
+# Inspection of missingness ------------------------------
+miss_sample <- rowMeans(is.na(G))             # number of missing values per individual
+miss_snp    <- colMeans(is.na(G))             # number of missing values per SNP
+n_obs       <- colSums(!is.na(G))             # total number of observed values per SNP 
+freq_A2     <- colMeans(G, na.rm = TRUE) / 2  # allele A2 frequency (NaN for no genotype observed)
+maf         <- pmin(freq_A2, 1 - freq_A2)     # MAF
+
+cat("\nMissingness per individual:\n"); print(summary(miss_sample))
+cat("Missingness per SNP:\n"); print(summary(miss_snp))
+cat("SNP with no genotype observed:", sum(n_obs == 0), "\n")
+cat("SNP monomorphic (MAF = 0, among observed):",
+    sum(n_obs > 0 & maf == 0, na.rm = TRUE), "\n")
+cat("SNP with MAF < 0.01:", sum(maf < 0.01, na.rm = TRUE),
+    "| MAF < 0.05:", sum(maf < 0.05, na.rm = TRUE), "\n")
+
+# Missingness cases/controls (potential bias)
+cat("\nMissingness per individual, per phenotype:\n")
+print(tapply(miss_sample, pheno, summary))      # similar distribution among cases and controls
+
+# Plots
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+hist(miss_sample, breaks = 40, col = "grey80", border = "white",
+     main = "Missingness per individual", xlab = "Fraction of NAs")
+hist(miss_snp, breaks = 40, col = "grey80", border = "white",
+     main = "Missingness per SNP", xlab = "Fraction of NAs")
+hist(maf, breaks = 40, col = "grey80", border = "white",
+     main = "MAF", xlab = "MAF")
+par(op)
+
+
+# Thresholds 
+thr_primary <- list(
+  # initial SNP filtering
+  snp_miss_initial = 0.05,   # EXCLUDE SNPs with >5% missing genotypes
+  # sample QC
+  ind_miss         = 0.02,   # EXCLUDE individuals with >2% missing genotypes
+  # LD pruning used for the PCA
+  pca_maf          = 0.05,   # only common SNPs (MAF>=5%)
+  ld_window        = 50,    # window size (number of SNPs)
+  ld_step          = 5,      # step (number of SNPs)
+  ld_r2            = 0.2,    # r2 threshold inside the window
+  n_pcs            = 5,      # number of principal components kept
+  # heterozygosity
+  het_sd           = 3,      # FLAG individuals with heterozygosity >3SD from the ancestry-group mean
+  het_exclude      = TRUE,   # FALSE: flagged individuals stay in the analysis; TRUE: they are excluded
+  # final SNP filtering 
+  snp_miss_final   = 0.02,   # EXCLUDE SNPs with >2% missing genotypes
+  maf              = 0.01,   # EXCLUDE SNPs with MAF<1%
+  hwe_p            = 1e-6,   # EXCLUDE SNPs with HWE p<1e-6 (controls only)
+  diffmiss_p       = 1e-5    # EXCLUDE SNPs with case/control differential missingness p<1e-5
+)
+
+
+# Supporting functions ------------------------------------------
+# Per-SNP statistics (input: any sub-matrix G)
+snp_stats <- function(G) {
+  n_obs <- colSums(!is.na(G))                     # total number of observations per SNP
+  f     <- colMeans(G, na.rm = TRUE) / 2          # frequency of A2 (NaN if no genotype observed)
+  data.frame(snp_id = colnames(G), n_obs = n_obs,
+             miss = 1 - n_obs / nrow(G), freq_A2 = f,
+             maf = pmin(f, 1 - f), row.names = NULL)
+}
+
+# Sliding-window LD pruning: inside each window, considers a pair of retained SNPs 
+# with r2>threshold and removes the one with the lower MAF. Removed SNPs stay
+# excluded as the window moves. Columns of G must be ordered by position.
+# Missing genotypes: pairwise-complete observations.
+ld_prune <- function(G, maf, window = 50, step = 5, r2_thr = 0.2) {
+  p      <- ncol(G)             # total number of SNPs
+  keep   <- rep(TRUE, p)        # SNPs to be kept
+  starts <- unique(c(seq(1, max(1, p - window + 1), by = step), max(1, p - window + 1)))
+  for (s in starts) {
+    idx <- s:min(s + window - 1, p)
+    idx <- idx[keep[idx]]
+    if (length(idx) < 2) next   # if only one SNP left in window move to the next one
+    r2 <- suppressWarnings(cor(G[, idx, drop = FALSE], use = "pairwise.complete.obs"))^2
+    diag(r2) <- 0
+    r2[is.na(r2)] <- 0
+    while (any(r2 > r2_thr)) {
+      w    <- which(r2 == max(r2), arr.ind = TRUE)[1, ]
+      drop <- if (maf[idx[w[1]]] >= maf[idx[w[2]]]) w[2] else w[1]
+      keep[idx[drop]] <- FALSE
+      r2[drop, ] <- 0
+      r2[, drop] <- 0
+    }
+  }
+  keep
+}
+
+# Standardise genotypes (centre by 2p, scale by sqrt(p(1-p))); NA -> 0 (= mean genotype)
+# Patterson scaling (Patterson et al., 2006)
+standardize_geno <- function(Gp) {
+  p <- colMeans(Gp, na.rm = TRUE) / 2
+  Z <- sweep(Gp, 2, 2 * p, "-")
+  Z <- sweep(Z, 2, sqrt(p * (1 - p)), "/")
+  Z[is.na(Z)] <- 0
+  Z
+}
+
+# QC pipeline (function, so it can be rerun with other thresholds) ----------
+run_qc <- function(G, pheno, thr) {
+  log_list <- list()
+  # add_log function - inputs: #step, criterion, #removed individuals and SNPs, 
+  # filtered genotype matrix
+  add_log <- function(step, criterion, rem_ind, rem_snp, Gcur) {
+    log_list[[length(log_list) + 1]] <<- data.frame(
+      step = step, criterion = criterion,
+      removed_individuals = rem_ind, removed_variants = rem_snp,
+      individuals_left = nrow(Gcur), variants_left = ncol(Gcur))
+  }
+  add_log("0", "Initial data", 0, 0, G)
+  
+  # 1. Initial SNP filtering 
+  # SNPs without observed genotypes or monomorphic (untestable)
+  st  <- snp_stats(G)
+  bad <- st$n_obs == 0 | is.na(st$maf) | st$maf == 0    # SNPs to be removed
+  G   <- G[, !bad, drop = FALSE]
+  add_log("1", "SNPs without observed genotypes or monomorphic", 0, sum(bad), G)
+  
+  # SNP missingness: we remove SNPs with missingness rate above threshold 
+  st  <- snp_stats(G)
+  bad <- st$miss > thr$snp_miss_initial       
+  G   <- G[, !bad, drop = FALSE]
+  add_log("2", sprintf("SNP missingness > %.0f%%", 100 * thr$snp_miss_initial), 0, sum(bad), G)
+  
+  # 2. Sample QC
+  # Individual missingness: we remove individuals with missingness rate above threshold 
+  bad_i <- rowMeans(is.na(G)) > thr$ind_miss
+  G     <- G[!bad_i, , drop = FALSE]
+  pheno <- pheno[!bad_i]      # updating phenotype vector based on filtered individuals
+  add_log("3", sprintf("Individual missingness > %.0f%%", 100 * thr$ind_miss), sum(bad_i), 0, G)
+  
+  # LD-pruned set of common SNPs (used only for the PCA).
+  # This step removes no SNP from the dataset: SNPs pruned here are still tested later.
+  st          <- snp_stats(G)
+  cand        <- which(st$maf >= thr$pca_maf)     # selecting subgroup of SNPs based on MAF
+  keep_ld     <- ld_prune(G[, cand, drop = FALSE], st$maf[cand],
+                          thr$ld_window, thr$ld_step, thr$ld_r2)
+  pruned_snps <- colnames(G)[cand][keep_ld]       # saving pruned SNPs names
+  # PCA on the LD-pruned SNPs. Diagnostic only: nobody is excluded. 
+  # It describes population structure, checks whether cases and controls differ
+  # and defines possible ancestry groups. 
+  Gp  <- G[, pruned_snps, drop = FALSE]
+  pca <- prcomp(standardize_geno(Gp), center = FALSE, scale. = FALSE)
+  pcs <- pca$x[, seq_len(thr$n_pcs), drop = FALSE]    # keeping the first PCs
+  rownames(pcs) <- rownames(Gp)                       # saving row names from the matrix G
+  var_expl <- pca$sdev^2 / sum(pca$sdev^2)            # variance explained
+  pc_summary <- data.frame(
+    PC = paste0("PC", seq_len(thr$n_pcs)),
+    variance_explained_pct = round(100 * var_expl[seq_len(thr$n_pcs)], 2))
+  add_log("4", "PCA on LD-pruned SNPs (diagnostic), no exclusion",
+          0, 0, G)
+  # Plots
+  cols <- ifelse(pheno == 1, "firebrick", "steelblue")
+  op <- par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+  plot(pcs[, 1], pcs[, 2], col = cols, pch = 16, xlab = "PC1", ylab = "PC2",
+       main = "PC1 vs PC2 (red = cases)")
+  plot(pcs[, 1], pcs[, 3], col = cols, pch = 16, xlab = "PC1", ylab = "PC3",
+       main = "PC1 vs PC3")
+  plot(pcs[, 2], pcs[, 3], col = cols, pch = 16, xlab = "PC2", ylab = "PC3",
+       main = "PC2 vs PC3")
+  par(op)
+  
+  # Examining heterozygosity rate, evaluated WITHIN each ancestry group (mean and SD of the
+  # group). After visual inspection we find only one ancestry group so we evaluate
+  # the rate within the whole dataset.
+  # Unusual values are FLAGGED, not excluded automatically: excluded only if 
+  # thr$het_exclude = TRUE.
+  het   <- rowMeans(G == 1, na.rm = TRUE)
+  het_z <- (het - mean(het)) / sd(het)      # z-scored
+  het_out <- !is.na(het_z) & abs(het_z) > thr$het_sd
+  het_flagged <- data.frame(sample_id = names(het)[het_out], case_control = unname(pheno[het_out]),
+                            het_rate = unname(het[het_out]), het_z = unname(het_z[het_out]),
+                            row.names = NULL)
+
+  if (thr$het_exclude) {
+    G     <- G[!het_out, , drop = FALSE]
+    pheno <- pheno[!het_out]
+  }
+  add_log("5", sprintf("Heterozygosity > %g SD from the ancestry-group mean: %d flagged, %s",
+          thr$het_sd, sum(het_out), if (thr$het_exclude) "excluded" else "NOT excluded"),
+          if (thr$het_exclude) sum(het_out) else 0, 0, G)
+  
+  # 3. Final SNP filtering
+  # SNP missingness
+  st   <- snp_stats(G)
+  bad <- st$miss > thr$snp_miss_final
+  G   <- G[, !bad, drop = FALSE]
+  add_log("6a", sprintf("SNP missingness > %.0f%%", 100 * thr$snp_miss_final), 0, sum(bad), G)
+  
+  # SNP MAF
+  st   <- snp_stats(G)
+  bad  <- is.na(st$maf) | st$maf < thr$maf
+  G   <- G[, !bad, drop = FALSE]
+  add_log("6b", sprintf("MAF < %g", thr$maf), 0, sum(bad), G)
+  
+  # Testing Hardy-Weinberg equilibrium in controls.
+  # NA when the SNP is monomorphic (test not computable) ---> this shouldn't happen 
+  # thanks to filtering (checking to be sure).
+  st   <- snp_stats(G)
+  ctrl <- pheno == 0
+  case <- pheno == 1
+  Gc   <- G[ctrl, , drop = FALSE]     # controls only
+  n0 <- colSums(Gc == 0, na.rm = TRUE)
+  n1 <- colSums(Gc == 1, na.rm = TRUE)
+  n2 <- colSums(Gc == 2, na.rm = TRUE)
+  X_hwe <- cbind(n0,n1,n2)
+  poly <- rowSums(X_hwe > 0, na.rm = TRUE) >= 2   # test only on polymorphic SNPs
+  # Checking chi-square test hypothesis: SNPs with an expected count > 5 
+  Nc <- n0 + n1 + n2
+  p  <- (2 * n0 + n1) / (2 * Nc)
+  q  <- 1 - p
+  E0 <- Nc * p^2
+  E1 <- Nc * 2 * p * q
+  E2 <- Nc * q^2
+  min_exp <- pmin(E0, E1, E2)
+  n_low   <- sum(min_exp[poly] < 5, na.rm = TRUE)
+  cat(sprintf("\nHWE (controls): %d SNPs polymorphic (out of %d) in the controls; 
+              %d have an expected genotype count < 5, so the chi-square 
+              test is not applicable (exact test used for all SNPs)\n",
+              sum(poly), ncol(G), n_low))
+  # Exact test because hypothesis not respected
+  st$hwe_p <- NA_real_
+  st$hwe_p[poly] <- HWExactStats(X_hwe[poly, , drop = FALSE], midp = FALSE)
+  # Filtering SNPs not respecting equilibrium
+  bad  <- !is.na(st$hwe_p) & st$hwe_p < thr$hwe_p
+  G   <- G[, !bad, drop = FALSE]
+  add_log("6c", sprintf("HWE exact test (controls) p < %g", thr$hwe_p), 0, sum(bad), G)
+  
+  # Testing differential missingness between cases and controls
+  st   <- snp_stats(G)
+  m_case <- colSums(is.na(G[case, , drop = FALSE]))
+  m_ctrl <- colSums(is.na(G[ctrl, , drop = FALSE]))
+  st$diffmiss_p <- vapply(seq_len(ncol(G)), function(j)
+    fisher.test(matrix(c(m_case[j], sum(case) - m_case[j],
+                         m_ctrl[j], sum(ctrl) - m_ctrl[j]), nrow = 2))$p.value,
+    numeric(1))
+  bad   <- st$diffmiss_p < thr$diffmiss_p
+  G   <- G[, !bad, drop = FALSE]
+  add_log("6d", sprintf("Differential missingness p < %g", thr$diffmiss_p), 0, sum(bad), G)
+  
+  # Final SNPs stats after whole QC pipeline
+  st   <- snp_stats(G)
+ 
+  # Final per-individual statistics (descriptive)
+  # - 'het_rate' is recomputed on the final G matrix (after QC pipeline)
+  ind_stats <- data.frame(sample_id = rownames(G), case_control = unname(pheno),
+                          miss = rowMeans(is.na(G)),
+                          het_rate = rowMeans(G == 1, na.rm = TRUE))
+
+  # Output of the QC function
+  list(G = G, pheno = pheno, snp_stats = st, ind_stats = ind_stats,
+       log = do.call(rbind, log_list), pruned_snps = pruned_snps, het_flagged = het_flagged, 
+       thr = thr, pcs = pcs[rownames(G), , drop = FALSE], pc_summary = pc_summary)
+}
+
+# Run the primary QC ---------------------------------------------
+qc <- run_qc(G, pheno, thr_primary)
+
+cat("Filtering log (order of operations):\n")
+print(qc$log, row.names = FALSE)
+
+cat(sprintf("\nLD pruning for the PCA: MAF >= %g, window %d, step %d, r2 %g\n",
+            thr_primary$pca_maf, thr_primary$ld_window, thr_primary$ld_step, thr_primary$ld_r2))
+cat(sprintf("\nPCA on %d LD-pruned SNPs:\n", length(qc$pruned_snps)))
+print(qc$pc_summary, row.names = FALSE)
+
+cat(sprintf("\nIndividuals flagged for heterozygosity within ancestry group (|z| > %g): %d (%s)\n",
+            thr_primary$het_sd, nrow(qc$het_flagged),
+            if (thr_primary$het_exclude) "excluded" else "kept in the analysis"))
+if (nrow(qc$het_flagged) > 0) print(qc$het_flagged, row.names = FALSE)
+
+cols <- ifelse(qc$pheno == 1, "firebrick", "steelblue")
+op <- par(mar = c(4, 4, 3, 1))
+hist(qc$ind_stats$het_rate, breaks = 40, col = "grey80", border = "white",
+     main = "Heterozygosity rate after QC", xlab = "Proportion of heterozygous genotypes")
+par(op)
+
+
+cat(sprintf("\nAfter QC: %d individuals (cases = %d, controls = %d), %d SNPs\n",
+            nrow(qc$G), sum(qc$pheno == 1), sum(qc$pheno == 0), ncol(qc$G)))
+
+# Saving filtered data for next tasks -------------------------------------
+G_qc        <- qc$G
+pheno_qc    <- qc$pheno
+variants_qc <- merge(variants, qc$snp_stats, by = "snp_id")
+variants_qc <- variants_qc[match(colnames(G_qc), variants_qc$snp_id), ]   # same order as G_qc
+
+  
+```
+ 
+The filtering thresholds were chosen based on the general approach described by Anderson et al. (2010) and Marees et al. (2018). Our LD pruning implementation uses the window, step and pairwise $r^2$ parameters described in the PLINK 1.9 documentation. We applied quality control in three stages. 
+
+1. **Initial SNP filtering**
+
+   - Removed 73 monomorphic SNPs. All variants had at least one observed genotype.
+   - No SNPs exceeded the 5% missingness cutoff, consistent with the SNP missingness histogram.
+
+2. **Sample QC**
+
+   - No individuals exceeded the 2% missingness cutoff.
+   - Used 4,172 LD-pruned SNPs for PCA after Patterson scaling (Patterson et al., 2006). The first five PCs each explained a similarly small proportion of the variance.
+   - The first three PCs showed no clear ancestry clusters. We can observe some outliers/individuals separated from the main cluster but they remain balanced between cases and controls so we decided to keep them in the analysis.
+   - We investigated heterozygosity rates within ancestry group (only one in this dataset, which means within the whole cohort) to search for unusually low/high values. One individual, `ceu.441`, had zero heterozygosity, more than three standard deviations below the mean. We excluded this individual because the extreme value could reflect a technical error. After QC, the histogram showed heterozygosity rates centered around 32%.
+
+3. **Final SNP filtering**
+
+   - Removed 790 SNPs with more than 2% missing genotypes.
+   - Removed 603 SNPs with MAF below 1%.
+   - Performed Hardy-Weinberg test on controls, 8,972 SNPs had at least one expected genotype count below 5. We therefore used the Hardy–Weinberg exact test described by Wigginton et al. (2005), as implemented in the `HardyWeinberg` R package (the contingency table has only 1 degree of freedom so it is not adequate to use the corrections given by the R chi-square function), no SNP with significant test results (threshold: $p < 10^{-6}$) so no SNPs were excluded. Therefore no SNPs needed to be investigated further in this regard.
+   - Performed Fisher's exact test for differential missingness between cases and controls, no SNPs with significant test results (threshold: $p < 10^{-5}$). No SNPs were excluded. Therefore no SNPs needed to be investigated further in this regard.
+
+After QC, **493 individuals and 27,035 variants** remained.
+
+
+
+# 3. Test SNP–phenotype associations
+
+Apply your prespecified primary method to every variant retained after QC, documenting any variants that cannot be tested. Do not restrict association testing to a few selected SNPs. State the null hypothesis, genotype encoding and assumptions. If you use a chi-squared test, explain its degrees of freedom and assess whether the approximation is appropriate. If you use logistic regression, explain the interpretation of the genotype coefficient and how you handle estimation failures or separation.
+
+**Worked example.** For one tested SNP, show the case/control counts for each observed genotype and explain how these data enter your chosen test or model. State the null hypothesis and interpret its p-value. If you use a regression model, also interpret the estimated effect with its uncertainty. This example complements the analysis of all retained SNPs.
+
+
+Answer:
+\textbf{Null Hypothesis ($H_0$)}: Genotype variable and disease variable (healthy or sick) are independent.
+
+\textbf{Alternative Hypothesis ($H_1$)}: Genotype and disease variables (healthy or sick) are not independent and are associated.
+
+\textbf{Genotype Encoding}: Categorical genotype with number of copies of allele A2 ($0, 1, 2$).
+
+\textbf{Selected Statistical Test}: Chi-square with $\text{df} = 2$, checks if expected counts $E_{ij} < 5$, and applies Monte Carlo ($B = 10,000$) to handle sparsity.
+
+\textbf{Multiple Testing}: Since thousands of SNPs are tested for association with the phenotype, using p-value will result in a high false positive rate. We chose to assess our results using the False Discovery Rate (FDR) at 5\% using Benjamini–Hochberg (BH). This approach is appropriate for our association analysis because it provides a balance between limiting false discoveries and detecting potential genetic associations. In simple words, to assess the certainity of our study, the BH correction runs multiple hypothesis tests at the same time to ensure that between all the "statistically significant" results we identified, a small percentage (< FDR) will actually be false positives.
+
+Why not Bonferroni or Sidak? They both control the probability of obtaining at least one false positive across all tests. However, these methods can be very conservative, increasing the risk of false negatives and reducing statistical power.
+
+```{r}
+
+# Primary method: Pearson chi-squared test.
+# If EXPECTED counts are too small -> simulated p-value.
+# Multiple-testing correction: Benjamini-Hochberg (BH), FDR 5%.S
+#
+# Null hypothesis (H0): genotype and disease are independent.
+# Alternative hypothesis (H1): genotype and disease are associated.
+
+set.seed(42)
+
+# 1. Load the data obtained after QC
+genotypes <- G_qc
+phenotypes <- pheno_qc
+snp_info <- variants_qc
+
+# Verify that sample IDs and SNP annotations are aligned 
+stopifnot(
+  identical(rownames(genotypes), names(phenotypes)),
+  identical(colnames(genotypes), snp_info$snp_id)
+)
+
+# 2. Define the association test for a single SNP
+
+# Genotype encoding:
+# 0 = zero copies of allele A2
+# 1 = one copy of allele A2
+# 2 = two copies of allele A2
+
+
+test_snp <- function(snp_id) {
+
+  # Extract genotype values for the selected SNP
+  genotype <- genotypes[, snp_id] # column related to the SNP
+
+  # Exclude missing genotype calls for this SNP
+  valid_samples <- !is.na(genotype) & !is.na(phenotypes)
+
+  genotype <- genotype[valid_samples]
+  phenotype <- phenotypes[valid_samples]
+
+  # Calculate the number of individuals included in the test
+  sample_size <- length(genotype)
+
+  # Calculate allele A2 frequency
+  allele_frequency <- if (sample_size > 0) {
+    mean(genotype) / 2
+  } else {
+    NA_real_
+  }
+
+  # Retrieve the genomic position
+  position <- snp_info$position[
+    match(snp_id, snp_info$snp_id)
+  ]
+
+  # Build the contingency table:
+  # Rows = controls (0) and cases (1)
+  # Columns = genotypes (0, 1, 2)
+  # table cunts the combination between pheno and geno
+
+  contingency_table <- table(
+    factor(phenotype, levels = c(0, 1)), #factor defines the possible categories
+    factor(genotype, levels = c(0, 1, 2))
+  )
+
+  # Remove genotype categories with no observations 
+  contingency_table <- contingency_table[
+    ,
+    colSums(contingency_table) > 0,
+    drop = FALSE
+  ]
+
+  # Initialize the result
+  result <- data.frame(
+    SNP_ID = snp_id,
+    Position = position,
+    Sample_Size = sample_size,
+    Allele_Frequency = allele_frequency,
+    Test = NA_character_,
+    Degrees_of_Freedom = NA_integer_,
+    P_Value_Raw = NA_real_,
+    Status = "untestable", #record why????
+    Error_Message = NA_character_,
+    stringsAsFactors = FALSE
+  )
+
+  # A SNP is untestable if fewer than two genotype categories
+  # are observed or if only one phenotype group is present.
+
+  if (
+    ncol(contingency_table) < 2 ||
+    any(rowSums(contingency_table) == 0)
+  ) {
+    return(result)
+  }
+
+
+  # 3. Calculate expected genotype counts (tot row x tot col / tot individui)
+
+  expected_counts <- outer(
+    rowSums(contingency_table), 
+    colSums(contingency_table)
+  ) / sum(contingency_table)
+
+  # Degrees of freedom:
+  # df = (number of rows - 1) * (number of columns - 1)
+  #
+  # For a 2x3 table: df = 2
+
+  degrees_of_freedom <- (
+    nrow(contingency_table) - 1
+  ) * (
+    ncol(contingency_table) - 1
+  )
+
+  # 4. Perform the Pearson chi-squared test
+
+  # Since some SNPs have rare genotype categories, the expected cell counts can be very small, making the asymptotic chi-squared approximation potentially unreliable. So use Monte Carlo simulation if at least one expected cell count is below 5 or sample size below 100.
+  #
+  # Otherwise, use the asymptotic chi-squared approximation. (According to the slides)
+  #
+  # Monte Carlo simulation uses 10,000 replicates because of computational time
+
+  use_simulation <- any(expected_counts < 5) || sample_size <= 100
+
+  test_error <- NA_character_
+  test_warnings <- character(0)
+
+  test_result <- tryCatch(
+
+    withCallingHandlers( #Do not silently discard warnings, failed fits or untestable variants
+
+      {
+        if (use_simulation) {
+
+          chisq.test(
+          contingency_table,
+          correct = TRUE,
+          simulate.p.value = TRUE,
+          B = 10000
+        )
+
+        } else {
+
+          chisq.test(
+            contingency_table,
+            correct = FALSE
+          )
+
+        }
+      },
+
+      warning = function(w) {
+        test_warnings <<- c(
+          test_warnings,
+          conditionMessage(w)
+        )
+        invokeRestart("muffleWarning")
+      }
+    ),
+
+    error = function(e) {
+      test_error <<- conditionMessage(e)
+      NULL
+    }
+  )
+
+  # Record failed tests
+  if (is.null(test_result)) {
+    result$Status <- "failed"
+    result$Error_Message <- test_error
+    return(result)
+  }
+
+  # Save the test results
+  result$Test <- if (use_simulation) {
+    "Pearson chi-square (Monte Carlo)"
+  } else {
+    "Pearson chi-square"
+  }
+
+  result$Degrees_of_Freedom <- degrees_of_freedom
+  result$P_Value_Raw <- test_result$p.value
+
+  result$Status <- if (length(test_warnings) > 0) {
+    "success_with_warning"
+  } else {
+    "success"
+  }
+
+  if (length(test_warnings) > 0) {
+    result$Error_Message <- paste(
+      test_warnings,
+      collapse = "; "
+    )
+  }
+
+  return(result)
+}
+
+# 5. Apply the association test to every SNP after QC
+
+snp_ids <- colnames(genotypes)
+
+association_results <- do.call(
+  rbind,
+  lapply(snp_ids, test_snp)
+)
+
+# 6. Benjamini-Hochberg multiple testing correction 
+
+valid_tests <- (
+  association_results$Status %in%
+    c("success", "success_with_warning") &
+  !is.na(association_results$P_Value_Raw)
+) #valid_tests is a vector of TRUE and FALSE values that lets you select the SNPs with available p-values
+
+# Apply the Benjamini-Hochberg procedure
+association_results$P_Value_Adjusted <- NA_real_ #new col: P Value Adjusted
+
+association_results$P_Value_Adjusted[valid_tests] <- p.adjust(
+  association_results$P_Value_Raw[valid_tests],
+  method = "BH"
+) #in R there is a function to add BH correction, in slides this was been manually
+
+# Identify significant SNPs after correction
+association_results$Significant <- (
+  !is.na(association_results$P_Value_Adjusted) &
+  association_results$P_Value_Adjusted < 0.05 #our threshold
+)
+
+# 7. Summarize the association results
+
+cat("Total SNPs after QC:", length(snp_ids), "\n")
+
+cat(
+  "Successfully tested SNPs:",
+  sum(valid_tests),
+  "\n"
+)
+
+cat(
+  "Untestable SNPs:",
+  sum(association_results$Status == "untestable"),
+  "\n"
+)
+
+cat(
+  "Failed tests:",
+  sum(association_results$Status == "failed"),
+  "\n"
+)
+
+cat(
+  "Tests completed with warnings:",
+  sum(association_results$Status == "success_with_warning"),
+  "\n"
+)
+
+cat(
+  "Significant SNPs after BH correction:",
+  sum(association_results$Significant),
+  "\n"
+)
+
+# Display the association results table
+# print(association_results)    # The table is huge, we print the head
+
+print(head(association_results))
+
+# 8. Worked example: one tested SNP
+
+if (any(valid_tests)) {
+
+  # Select the first successfully tested SNP
+  example_snp <- association_results$SNP_ID[
+    which(valid_tests)[1] #I choose the first.. there wasn't any suggestion and without selecting based on statistical significance
+    
+  ]
+
+  # Extract genotype and phenotype data
+  example_genotype <- genotypes[, example_snp]
+
+  example_valid <- !is.na(example_genotype) &
+                   !is.na(phenotypes)
+
+  example_genotype <- example_genotype[example_valid]
+  example_phenotype <- phenotypes[example_valid]
+
+  # Build the observed contingency table
+  example_table <- table(
+    Phenotype = factor(
+      example_phenotype,
+      levels = c(0, 1),
+      labels = c("Controls", "Cases")
+    ),
+    Genotype = factor(
+      example_genotype,
+      levels = c(0, 1, 2)
+    )
+  )
+
+  # Remove genotype categories with no observations
+  example_table <- example_table[
+    ,
+    colSums(example_table) > 0,
+    drop = FALSE
+  ]
+
+  cat("\n====================================\n")
+  cat("WORKED EXAMPLE\n")
+  cat("====================================\n")
+
+  cat("Selected SNP:", example_snp, "\n")
+
+  cat("\nNull hypothesis (H0):\n")
+  cat("Genotype and case-control status are independent.\n")
+
+  cat("\nObserved genotype counts:\n")
+  print(example_table)
+
+  # Calculate expected counts under the null hypothesis
+  example_expected <- outer(
+    rowSums(example_table),
+    colSums(example_table)
+  ) / sum(example_table)
+
+  dimnames(example_expected) <- dimnames(example_table) #retrieve the row and column names of the observed table and assign those same names to the matrix of expected values.
+
+  cat("\nExpected genotype counts under H0:\n")
+  print(round(example_expected, 2))
+
+  # Calculate the Pearson chi-squared statistic
+  example_chisq <- sum(
+    (example_table - example_expected)^2 /
+      example_expected
+  )
+
+  cat("\nPearson chi-squared statistic:",
+      example_chisq, "\n")
+
+  # Retrieve the association results
+  example_result <- association_results[
+    association_results$SNP_ID == example_snp,
+  ]
+
+    cat("\nAssociation test results:\n")
+    print(example_result)
+
+  # Interpret the raw p-value
+  cat("\nInterpretation of the association test:\n")
+
+  if (!is.na(example_result$P_Value_Raw[1])) {
+    if (example_result$P_Value_Raw[1] < 0.05) {
+      cat("The raw p-value provides evidence against H0",
+          "at the nominal 5% significance level.\n")
+    } else {
+      cat("The raw p-value does not provide sufficient evidence",
+          "to reject H0 at the nominal 5% significance level.\n")
+    }
+  } else {
+    cat("The raw p-value is unavailable.\n")
+  }
+
+  # Interpret the BH-adjusted p-value
+  if (!is.na(example_result$P_Value_Adjusted[1])) {
+    if (example_result$P_Value_Adjusted[1] < 0.05) {
+      cat("The association remains significant",
+          "after BH multiple testing correction.\n")
+    } else {
+      cat("The association is not significant",
+          "after BH multiple testing correction.\n")
+    }
+  } else {
+    cat("The BH-adjusted p-value is unavailable.\n")
+  }
+
+}
+
+
+
+# 9. Plot association results along chromosome 10
+
+# Keep successfully tested SNPs with valid genomic positions
+plot_data <- association_results[
+  valid_tests &
+    !is.na(association_results$Position),
+]
+
+# Calculate -log10(raw p-value) - pvalue are veeery small
+plot_data$Log_P_Value <- -log10(
+  pmax(plot_data$P_Value_Raw, .Machine$double.xmin)
+)
+
+# Sort SNPs by genomic position
+plot_data <- plot_data[
+  order(plot_data$Position),
+]
+
+# Count significant SNPs before and after BH correction
+nominal_significant <- sum(
+  association_results$P_Value_Raw[valid_tests] < 0.05
+)
+
+bh_significant <- sum(
+  association_results$Significant
+)
+
+cat("\nSNPs with raw p-value < 0.05:",
+    nominal_significant, "\n")
+
+cat("SNPs significant after BH correction:",
+    bh_significant, "\n")
+
+if (nrow(plot_data) > 0) {
+
+  # Plot 1: Nominal significance (before BH correction)
+
+  plot(
+    plot_data$Position,
+    plot_data$Log_P_Value,
+    pch = 16,
+    cex = 0.5,
+    col = ifelse(
+      plot_data$P_Value_Raw < 0.05,
+      "red",
+      "black"
+    ),
+    xlab = "Position on chromosome 10 (bp)",
+    ylab = expression(-log[10](p)),
+    main = "SNP Association - Before BH Correction"
+  )
+
+  abline(
+    h = -log10(0.05),
+    col = "blue",
+    lty = 2
+  )
+
+  legend(
+    "topright",
+    legend = c("Not nominally significant",
+               "Raw p < 0.05",
+               "Nominal threshold"),
+    col = c("black", "red", "blue"),
+    pch = c(16, 16, NA),
+    lty = c(NA, NA, 2),
+    bty = "n"
+  )
+
+  # Plot 2: Significance after BH correction
+
+  plot(
+    plot_data$Position,
+    plot_data$Log_P_Value,
+    pch = 16,
+    cex = 0.5,
+    col = ifelse(
+      plot_data$Significant,
+      "red",
+      "black"
+    ),
+    xlab = "Position on chromosome 10 (bp)",
+    ylab = expression(-log[10](p)),
+    main = "SNP Association - After BH Correction"
+  )
+
+  legend(
+    "topright",
+    legend = c("Not significant",
+               "BH significant"),
+    col = c("black", "red"),
+    pch = 16,
+    bty = "n"
+  )
+}
+```
+
+
+RESULTS AND DISCUSSION 0n Task 3
+
+After QC with a final MAF cutoff of 1%, we tested 27,035 SNPs on chromosome 10 using Pearson's chi-squared test, with Monte Carlo simulation when expected counts were too small. All tests were completed successfully, without errors or warnings. Since we performed many association tests, we applied the Benjamini–Hochberg correction to control the FDR at 5%.
+
+Before correction, 1,280 SNPs had a raw p-value below 0.05, but none remained significant after BH correction. This difference is also visible in the two plots, where the first highlights the nominally significant SNPs in red, while the second shows only black points. The SNP with the lowest raw p-value was rs2776932 (raw p = 9.88e-05, BH-adjusted p = 1.0000).
+
+For the worked example, we selected the first successfully tested SNP, rs7909677, without considering its significance. The test included 488 individuals, with 225 controls and 263 cases. The chi-squared statistic was 1.889 with 2 degrees of freedom, and Monte Carlo simulation was used because some expected counts were below 5. The raw p-value was 0.3591 and the adjusted p-value was 1, so we did not reject the null hypothesis.
+
+Overall, we did not find any statistically significant associations after multiple-testing correction. However, this does not necessarily mean that no associations exist, but rather that our data did not provide sufficient evidence to identify them.
+
+# 4. Use LD to interpret a region
+
+Inspect a region around the strongest successfully tested association, even if it is not statistically significant. State how you chose the region and variants, and avoid computing a full all-by-all correlation matrix for the entire dataset.
+
+Explain how missing calls and variants with zero variance are handled. If you use controls only, explain why; if you use all subjects, discuss the case/control sampling design.
+
+Present one informative local plot or table relating association evidence, genomic position and LD.
+
+**Questions to answer:** Do nearby associated SNPs necessarily represent independent effects? Does the SNP with the smallest p-value have to be causal? Why is LD pruning for a PCA a different decision from removing correlated variants before association testing?
+
+## Initial plan for local LD
+
+We will select the successfully tested SNP with the lowest raw p-value in Task 3 as the lead. We will examine SNPs tested within 50 kb on either side of the lead to focus on nearby variants. We will repeat the calculation with the same lead in windows of $\pm 25$ kb and $\pm 100$ kb to check whether the choice of window affects the interpretation.
+
+For each pair, we will estimate LD as the squared Pearson correlation ($r^2$) between A2 allele counts at the lead SNP and the nearby SNP. We will use controls to limit the influence of case ascertainment on the LD estimates and include only individuals with observed calls at both SNPs. We will report an unavailable estimate if fewer than two paired observations remain or either SNP has zero variance. A local table will show genomic position, association p-values and LD with the lead.
+
+```{r message = FALSE}
+
+# Method:
+# Select the strongest successfully tested SNP from Task 3,
+# examine SNPs within +/- 50 kb of its genomic position. 
+# estimate LD using squared Pearson correlation (r^2) between genotype dosages, using controls only.
+
+# 1. Select the strongest association from Task 3
+
+# Consider only successfully tested SNPs
+tested_results <- association_results[valid_tests, ]
+
+# Select the SNP with the smallest raw p-value
+lead_snp <- tested_results$SNP_ID[
+  which.min(tested_results$P_Value_Raw) 
+]
+
+# Retrieve its genomic position
+lead_position <- tested_results$Position[
+  match(lead_snp, tested_results$SNP_ID)
+]
+
+cat("Lead SNP:", lead_snp, "\n")
+cat("Lead SNP position:", lead_position, "\n")
+
+
+# 2. Define the genomic region
+
+# We selected a +/- 50 kb window to examine local LD around the lead SNP while keeping the analysis focused. 
+window_size <- 50000
+
+region_start <- lead_position - window_size
+region_end <- lead_position + window_size
+
+# Select SNPs retained after QC within this region
+region_results <- tested_results[
+  !is.na(tested_results$Position) &
+    tested_results$Position >= region_start &
+    tested_results$Position <= region_end,
+]
+
+cat("Region start:", region_start, "\n")
+cat("Region end:", region_end, "\n")
+cat("Number of SNPs in the region:", nrow(region_results), "\n")
+
+
+# 3. Select control individuals
+
+# Use controls only to estimate genotype correlations. Using only the controls, we try to estimate the correlation between variants in a group less influenced by case selection. But this way we reduce the sample size.
+
+control_samples <- phenotypes == 0
+
+# Extract genotypes of controls for the lead SNP
+lead_genotype <- genotypes[control_samples, lead_snp]
+
+
+# 4. Calculate LD between the lead SNP and nearby SNPs
+
+calculate_ld <- function(snp_id) {
+
+  # Extract genotype dosages for the selected SNP
+  nearby_genotype <- genotypes[control_samples, snp_id]
+
+  # Keep individuals with observed genotypes at both SNPs. It calls pairwise complete observations
+  complete_samples <- !is.na(lead_genotype) &
+                      !is.na(nearby_genotype)
+
+  x <- lead_genotype[complete_samples]
+  y <- nearby_genotype[complete_samples]
+
+  sample_size <- length(x)
+
+  # LD cannot be estimated with fewer than two observations 
+  if (sample_size < 2) {
+    return(data.frame(
+      SNP_ID = snp_id,
+      LD_R2 = NA_real_,
+      LD_Sample_Size = sample_size,
+      LD_Status = "insufficient_samples"
+    ))
+  }
+
+  # LD cannot be estimated if either SNP has zero variance, otherwise the denominator becomes zero
+  if (var(x) == 0 || var(y) == 0) {
+    return(data.frame(
+      SNP_ID = snp_id,
+      LD_R2 = NA_real_,
+      LD_Sample_Size = sample_size,
+      LD_Status = "zero_variance"
+    ))
+  }
+
+  # Calculate squared Pearson correlation
+  r2 <- cor(x, y)^2
+
+  return(data.frame(
+    SNP_ID = snp_id,
+    LD_R2 = r2,
+    LD_Sample_Size = sample_size,
+    LD_Status = "success"
+  ))
+}
+
+
+# Apply the LD calculation to SNPs in the selected region
+ld_results <- do.call(
+  rbind,
+  lapply(region_results$SNP_ID, calculate_ld)
+)
+
+
+# 5. Combine association results and LD estimates
+
+# Add LD information to the association results
+region_results <- merge(
+  region_results,
+  ld_results,
+  by = "SNP_ID",
+  sort = FALSE
+)
+
+# Sort SNPs by genomic position
+region_results <- region_results[
+  order(region_results$Position),
+]
+
+# Display the local association and LD table
+print(
+  region_results[
+    ,
+    c(
+      "SNP_ID",
+      "Position",
+      "P_Value_Raw",
+      "P_Value_Adjusted",
+      "LD_R2",
+      "LD_Sample_Size",
+      "LD_Status"
+    )
+  ]
+)
+
+
+# 6. Summarize LD results
+
+cat(
+  "SNPs with valid LD estimates:",
+  sum(region_results$LD_Status == "success"),
+  "\n"
+)
+
+cat(
+  "SNPs with insufficient samples:",
+  sum(region_results$LD_Status == "insufficient_samples"),
+  "\n"
+)
+
+cat(
+  "SNPs with zero variance:",
+  sum(region_results$LD_Status == "zero_variance"),
+  "\n"
+)
+
+```
+### Results and Discussion
+
+We selected rs2776932 as the lead SNP because it had the lowest raw p-value in Task 3, and analyzed the surrounding region using a ±50 kb window to focus on nearby variants. This region contained 27 SNPs, for which we calculated LD with the lead SNP using squared Pearson correlation between genotype dosages. We considered only controls to reduce possible effects of case-control sampling, and excluded missing genotypes separately for each SNP pair. When LD could not be estimated due to insufficient observations or zero variance, the result was reported as NA.
+
+The strongest correlation was found between rs2776932 and rs2776934 (r² = 0.9865), which also had relatively low raw p-values (9.88e-05 and 7.29e-04). This suggests that their association signals may not be independent. We also observed moderate LD (r² around 0.46) for rs11009339, rs11009340 and rs4934914, although none of the SNPs in the region remained significant after BH correction.
+
+To check whether the window size influenced our results, we also tested ±25 kb and ±100 kb. The number of SNPs increased from 13 to 27 and 66 across the three windows, but rs2776934 remained the most strongly correlated SNP with the lead in all cases. No additional SNPs showed strong LD (r² $\geq$ 0.8), suggesting that our main interpretation was not affected by the window size.
+
+These results show that nearby SNPs do not necessarily represent independent effects, since they may be correlated through LD and reflect the same genetic signal. Also, the SNP with the smallest p-value is not necessarily causal, as it could be correlated with another variant responsible for the association.
+
+Finally, LD pruning has different purposes in PCA and association testing. In PCA, we prune highly correlated SNPs to reduce the influence of local LD on the components used to assess population structure (Privé et al., 2020). In association testing, we generally keep them because they provide useful information about possible genetic associations.
+
+Overall, we found strong correlations between some nearby SNPs, but no significant associations after BH correction.
+
+# 5. Assess robustness
+
+Choose one scientifically motivated sensitivity analysis, such as changing a QC threshold or evaluating a different genetic model. Explain your choice before inspecting its results. Keep the primary analysis identifiable and account for any change in the number of tested variants.
+
+**Decision to explain:** Which conclusions remain stable, which change, and what explains the change?
+
+## Sensitivity analysis: an additive genetic model
+
+### Initial plan
+
+We will use a final MAF cutoff of 1% for the primary analysis. To assess sensitivity to variant filtering, we will rerun the analysis at a final MAF cutoff of 5% with all other settings held fixed. Lower-frequency variants can produce sparse genotype counts, so the stricter cutoff can change both individual test results and the set of variants entering the multiple-testing correction. We will report how many SNPs are retained and successfully tested at each cutoff.
+
+At 1% MAF, we will compare the primary genotypic chi-squared test from Task 3 with additive logistic regression on the same SNPs and individuals with observed calls for each SNP. The primary test treats genotypes as categories. The logistic model assumes a constant change in log-odds for each additional A2 copy. The comparison will show whether the association conclusions depend on that additive assumption.
+
+We will use a likelihood-ratio test against an intercept-only model and report per-copy odds ratios with nominal 95% Wald confidence intervals. We will record unavailable or failed fits and apply Benjamini–Hochberg correction separately for each model and cutoff. We will count SNPs with adjusted p-values below 0.05 as discoveries.
+
+The [primary and sensitivity results table](#task5-summary-table) will document the planned and successful tests, BH discoveries and smallest adjusted p-values. The [logistic odds-ratio table](#task5-odds-ratio-table) will present the strongest nominal associations with their effect sizes and 95% Wald intervals. These intervals describe the precision of the estimated odds ratios and complement the p-values; they are calculated from the estimated coefficients and standard errors using an approximate normal distribution. We will use the [aligned chromosome 10 plots](#fig:task5-association-plots) to compare the locations and heights of association peaks, and the [p-value scatterplot](#fig:task5-pvalue-scatterplot) to compare the evidence for each matched SNP directly. Discovery decisions will remain based on BH adjustment.
+
+
+### Mathematical specification
+
+The single-SNP additive logistic model follows Chatterjee et al. (2009, Section 2.1).
+
+For each SNP, let \(Y_i=1\) for a case and \(Y_i=0\) for a control. Let \(g_i\in\{0,1,2\}\) count copies of A2 for individual \(i\), and let \(p_i=\Pr(Y_i=1\mid g_i)\). The additive logistic model is
+
+$$
+\log\!\left(\frac{p_i}{1-p_i}\right)=\beta_0+\beta_1g_i,
+\qquad
+p_i=\frac{1}{1+\exp[-(\beta_0+\beta_1g_i)]}.
+$$
+
+The intercept \(\beta_0\) is the log-odds of case status at \(g_i=0\). The coefficient \(\beta_1\) is the change in log-odds per additional A2 copy, so the estimated per-copy odds ratio is
+
+$$
+\widehat{\mathrm{OR}}=\exp(\widehat{\beta}_1).
+$$
+
+We fit the full and intercept-only models to the same individuals with nonmissing genotypes at that SNP. Under \(H_0:\beta_1=0\), the model contains only the intercept. If \(\ell_1\) and \(\ell_0\) are the maximized log-likelihoods for the full and null models, the likelihood-ratio statistic is
+
+$$
+D=2(\ell_1-\ell_0)=\mathrm{Deviance}_0-\mathrm{Deviance}_1.
+$$
+
+Under \(H_0\), \(D\) has an approximate chi-squared distribution with one degree of freedom. The raw p-value is the upper-tail probability \(\Pr(\chi^2_1\ge D)\). We apply BH adjustment across the retained SNPs.
+
+The nominal 95% Wald confidence interval for the odds ratio is
+
+$$
+\left[
+\exp\!\left(\widehat{\beta}_1-z_{0.975}\operatorname{SE}(\widehat{\beta}_1)\right),
+\exp\!\left(\widehat{\beta}_1+z_{0.975}\operatorname{SE}(\widehat{\beta}_1)\right)
+\right],
+\qquad z_{0.975}\approx 1.96.
+$$
+
+The interval uses the approximate normal distribution of the estimated coefficient on the log-odds scale. Exponentiating both limits gives the interval on the odds-ratio scale.
+
+### Task 5 Code
+
+```{r task5-logistic, message=FALSE}
+# 1.Task 3 outputs and create the inputs.
+primary_results = association_results
+logistic_snp_ids = colnames(genotypes)
+planned_logistic_tests = length(logistic_snp_ids)
+logistic_fdr = 0.05 
+
+stopifnot(
+  is.matrix(genotypes), is.numeric(genotypes),
+  nrow(genotypes) > 0, ncol(genotypes) > 0,
+  !is.null(rownames(genotypes)), !is.null(logistic_snp_ids),
+  anyDuplicated(rownames(genotypes)) == 0,
+  anyDuplicated(logistic_snp_ids) == 0,
+  all(is.na(genotypes) | genotypes %in% c(0, 1, 2)),
+  is.numeric(phenotypes), !is.null(names(phenotypes)),
+  anyDuplicated(names(phenotypes)) == 0,
+  !anyNA(phenotypes), all(phenotypes %in% c(0, 1)),
+  all(c("snp_id", "chromosome", "position", "A1", "A2") %in% names(snp_info)),
+  anyDuplicated(snp_info$snp_id) == 0,
+  all(c("SNP_ID", "Position", "Sample_Size", "P_Value_Raw",
+        "P_Value_Adjusted", "Status", "Significant") %in% names(primary_results)),
+  anyDuplicated(primary_results$SNP_ID) == 0,
+  setequal(primary_results$SNP_ID, logistic_snp_ids)
+)
+
+# Align phenotype and annotation by identifier.
+logistic_sample_index = match(rownames(genotypes), names(phenotypes))
+logistic_annotation_index = match(logistic_snp_ids, snp_info$snp_id)
+stopifnot(!anyNA(logistic_sample_index), !anyNA(logistic_annotation_index))
+logistic_phenotypes = phenotypes[logistic_sample_index]
+logistic_snp_info = snp_info[logistic_annotation_index, , drop = FALSE]
+stopifnot(all(logistic_snp_info$chromosome == 10))
+
+# Create table for analysis.
+df_study_qc = data.frame(
+  sample_id = rownames(genotypes),
+  case_control = unname(logistic_phenotypes),
+  genotypes,
+  check.names = FALSE, row.names = NULL
+)
+
+# 2. Fit additive logistic regression for one SNP.
+compute_logistic_test_for_snp = function(snp) {
+  if (length(snp) != 1 || !snp %in% logistic_snp_ids) {
+    stop("Supply one SNP identifier present in the post-QC data.")
+  }
+
+  # Select the current SNP and remove its missing genotype calls.
+  df_study_snp = df_study_qc[, c("case_control", snp)] %>%
+    dplyr::filter(!is.na(.data[[snp]]))
+  names(df_study_snp) = c("case_control", "genotype")
+
+  # Calculate annotation and counts.
+  annotation_row = match(snp, logistic_snp_info$snp_id)
+  genotype_counts = table(
+    factor(df_study_snp$case_control, levels = c(0, 1)),
+    factor(df_study_snp$genotype, levels = c(0, 1, 2))
+  )
+  allele_frequency = if (nrow(df_study_snp) > 0) {
+    mean(df_study_snp$genotype) / 2
+  } else NA_real_
+
+  result_table_row = data.frame(
+    SNP_ID = snp,
+    Chromosome = logistic_snp_info$chromosome[annotation_row],
+    Position = logistic_snp_info$position[annotation_row],
+    A1 = logistic_snp_info$A1[annotation_row],
+    A2 = logistic_snp_info$A2[annotation_row],
+    Sample_Size = nrow(df_study_snp),
+    Controls_Called = sum(df_study_snp$case_control == 0),
+    Cases_Called = sum(df_study_snp$case_control == 1),
+    Missing_Calls = nrow(df_study_qc) - nrow(df_study_snp),
+    Allele_Frequency = allele_frequency,
+    MAF = min(allele_frequency, 1 - allele_frequency),
+    Controls_0 = as.integer(genotype_counts[1, 1]),
+    Controls_1 = as.integer(genotype_counts[1, 2]),
+    Controls_2 = as.integer(genotype_counts[1, 3]),
+    Cases_0 = as.integer(genotype_counts[2, 1]),
+    Cases_1 = as.integer(genotype_counts[2, 2]),
+    Cases_2 = as.integer(genotype_counts[2, 3]),
+    stringsAsFactors = FALSE,
+    row.names = NULL
+  )
+  primary_row = match(snp, primary_results$SNP_ID)
+  stopifnot(result_table_row$Sample_Size == primary_results$Sample_Size[primary_row])
+
+  result_table_row$Test = "Additive logistic regression (LRT)"
+  result_table_row$Beta = NA_real_
+  result_table_row$SE = NA_real_
+  result_table_row$OR = NA_real_
+  result_table_row$OR_Lower_95 = NA_real_
+  result_table_row$OR_Upper_95 = NA_real_
+  result_table_row$LRT_Statistic = NA_real_
+  result_table_row$P_Value_Raw = NA_real_
+  result_table_row$Degrees_of_Freedom = NA_integer_
+  result_table_row$Status = "untestable"
+  result_table_row$Status_Detail = NA_character_
+  result_table_row$Warning_Message = NA_character_
+  result_table_row$Error_Message = NA_character_
+
+  # Both phenotype groups and at least two genotype values are required.
+  if (length(unique(df_study_snp$genotype)) < 2 ||
+      length(unique(df_study_snp$case_control)) < 2) {
+    result_table_row$Status_Detail =
+      "Genotype has no variation or one phenotype group has no calls"
+    return(result_table_row)
+  }
+
+  # Detect separation before interpreting ordinary logistic estimates.
+  controls_genotypes = df_study_snp$genotype[df_study_snp$case_control == 0]
+  cases_genotypes = df_study_snp$genotype[df_study_snp$case_control == 1]
+  if (max(cases_genotypes) <= min(controls_genotypes) ||
+      max(controls_genotypes) <= min(cases_genotypes)) {
+    result_table_row$Status = "separation"
+    result_table_row$Status_Detail =
+      "Complete or quasi-complete separation: finite MLE unavailable"
+    return(result_table_row)
+  }
+
+  # Fit both models to exactly the same individuals.
+  # genotype is numeric (0, 1, 2), so this is an additive model.
+  test_warnings = character(0)
+  test_error = NA_character_
+  regression_results = tryCatch(
+    withCallingHandlers(
+      {
+        null_model = glm(
+          case_control ~ 1,
+          data = df_study_snp,
+          family = binomial(),
+          control = glm.control(maxit = 50, epsilon = 1e-10)
+        )
+        logistic_model = glm(
+          case_control ~ genotype,
+          data = df_study_snp,
+          family = binomial(),
+          control = glm.control(maxit = 50, epsilon = 1e-10)
+        )
+        list(
+          null_model = null_model,
+          logistic_model = logistic_model,
+          coefficients = summary(logistic_model)$coefficients
+        )
+      },
+      warning = function(w) {
+        test_warnings <<- c(test_warnings, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    error = function(e) {
+      test_error <<- conditionMessage(e)
+      NULL
+    }
+  )
+
+  if (length(test_warnings) > 0) {
+    result_table_row$Warning_Message = paste(unique(test_warnings), collapse = "; ")
+  }
+  if (is.null(regression_results)) {
+    result_table_row$Status = "failed"
+    result_table_row$Error_Message = test_error
+    return(result_table_row)
+  }
+
+  # Extract the genotype coefficient and its standard error.
+  genotype_beta = unname(regression_results$coefficients["genotype", "Estimate"])
+  genotype_se = unname(regression_results$coefficients["genotype", "Std. Error"])
+
+  # Compute the likelihood-ratio statistic.
+  likelihood_ratio = regression_results$null_model$deviance -
+    regression_results$logistic_model$deviance
+  degrees_of_freedom = regression_results$null_model$df.residual -
+    regression_results$logistic_model$df.residual
+
+  # A zero effect can produce a tiny negative difference due to rounding.
+  p_value = if (is.finite(likelihood_ratio) && likelihood_ratio >= -1e-8 &&
+                degrees_of_freedom == 1) {
+    pchisq(max(0, likelihood_ratio), df = 1, lower.tail = FALSE)
+  } else NA_real_
+
+  # Convert the log-odds coefficient to an OR and a 95% Wald interval.
+  odds_ratio = exp(genotype_beta)
+  odds_ratio_lower = exp(genotype_beta - qnorm(0.975) * genotype_se)
+  odds_ratio_upper = exp(genotype_beta + qnorm(0.975) * genotype_se)
+
+  if (!isTRUE(regression_results$null_model$converged) ||
+      !isTRUE(regression_results$logistic_model$converged) ||
+      isTRUE(regression_results$logistic_model$boundary) ||
+      !all(is.finite(c(genotype_beta, genotype_se, likelihood_ratio,
+                       p_value, odds_ratio, odds_ratio_lower, odds_ratio_upper))) ||
+      genotype_se <= 0 || any(c(odds_ratio, odds_ratio_lower, odds_ratio_upper) <= 0) ||
+      degrees_of_freedom != 1 || likelihood_ratio < -1e-8 ||
+      p_value < 0 || p_value > 1) {
+    result_table_row$Status = "failed"
+    result_table_row$Status_Detail =
+      "Nonconvergence, boundary fit, or invalid estimate/test statistic"
+    return(result_table_row)
+  }
+
+  result_table_row$Beta = genotype_beta
+  result_table_row$SE = genotype_se
+  result_table_row$OR = odds_ratio
+  result_table_row$OR_Lower_95 = odds_ratio_lower
+  result_table_row$OR_Upper_95 = odds_ratio_upper
+  result_table_row$LRT_Statistic = max(0, likelihood_ratio)
+  result_table_row$Degrees_of_Freedom = as.integer(degrees_of_freedom)
+  result_table_row$P_Value_Raw = p_value
+  result_table_row$Status = if (length(test_warnings) > 0) {
+    "success_with_warning"
+  } else "success"
+
+  return(result_table_row)
+}
+
+# 3. Apply the function to every SNP retained after QC.
+logistic_result_rows = lapply(logistic_snp_ids, compute_logistic_test_for_snp)
+logistic_results = do.call(rbind, logistic_result_rows)
+rownames(logistic_results) = NULL
+
+# 4. Apply BH across all planned SNP tests; unavailable fits remain in n.
+logistic_results$P_Value_Adjusted = p.adjust(
+  logistic_results$P_Value_Raw, method = "BH", n = planned_logistic_tests
+)
+logistic_results$Significant = !is.na(logistic_results$P_Value_Adjusted) &
+  logistic_results$P_Value_Adjusted < logistic_fdr
+
+valid_logistic_tests = logistic_results$Status %in% c("success", "success_with_warning") &
+  is.finite(logistic_results$P_Value_Raw)
+
+# 5. Match the primary results by SNP identifier and compare both models.
+primary_index = match(logistic_results$SNP_ID, primary_results$SNP_ID)
+stopifnot(!anyNA(primary_index))
+logistic_comparison = data.frame(
+  SNP_ID = logistic_results$SNP_ID,
+  Primary_Raw_P = primary_results$P_Value_Raw[primary_index],
+  Primary_BH_P = primary_results$P_Value_Adjusted[primary_index],
+  Primary_Significant = primary_results$Significant[primary_index],
+  Logistic_Raw_P = logistic_results$P_Value_Raw,
+  Logistic_BH_P = logistic_results$P_Value_Adjusted,
+  Logistic_Significant = logistic_results$Significant,
+  Logistic_Status = logistic_results$Status
+)
+
+logistic_summary = data.frame(
+  Analysis = c("Primary: omnibus genotypic test", "Sensitivity: additive logistic LRT"),
+  Planned_SNPs = c(nrow(primary_results), planned_logistic_tests),
+  Successful_Tests = c(sum(is.finite(primary_results$P_Value_Raw)), sum(valid_logistic_tests)),
+  BH_Discoveries = c(sum(primary_results$Significant), sum(logistic_results$Significant)),
+  Minimum_BH_P = c(min(primary_results$P_Value_Adjusted, na.rm = TRUE),
+    if (any(valid_logistic_tests)) min(logistic_results$P_Value_Adjusted, na.rm = TRUE) else NA_real_)
+)
+knitr::asis_output("\n\n[]{#task5-summary-table}\n\n")
+knitr::kable(logistic_summary, digits = 4, row.names = FALSE,
+  col.names = c("Analysis", "Planned SNPs", "Tested SNPs", "BH discoveries", "Min. BH p"),
+  caption = "Primary and sensitivity results")
+
+# 6. Display the strongest logistic associations and any diagnostic messages.
+tested_logistic_results = logistic_results[valid_logistic_tests, , drop = FALSE]
+tested_logistic_results = tested_logistic_results[
+  order(tested_logistic_results$P_Value_Raw, tested_logistic_results$Position), , drop = FALSE
+]
+display_logistic_results = head(tested_logistic_results[, c(
+  "SNP_ID", "Position", "Sample_Size", "A2", "OR", "OR_Lower_95",
+  "OR_Upper_95", "P_Value_Raw", "P_Value_Adjusted"
+)], 10)
+
+# Combine the confidence limits.
+display_logistic_results$CI_95 = sprintf("%.4f to %.4f",
+  display_logistic_results$OR_Lower_95, display_logistic_results$OR_Upper_95)
+display_logistic_results = display_logistic_results[, c(
+  "SNP_ID", "Position", "Sample_Size", "A2", "OR", "CI_95",
+  "P_Value_Raw", "P_Value_Adjusted"
+)]
+display_logistic_results$P_Value_Raw = format.pval(display_logistic_results$P_Value_Raw, digits = 4)
+display_logistic_results$P_Value_Adjusted = format.pval(display_logistic_results$P_Value_Adjusted, digits = 4)
+knitr::asis_output("\n\n[]{#task5-odds-ratio-table}\n\n")
+knitr::kable(display_logistic_results, digits = 4, row.names = FALSE,
+  col.names = c("SNP", "Position (bp)", "N", "A2", "OR", "95% CI", "Raw p", "BH p"),
+  caption = "Smallest logistic LRT p-values; OR per additional A2 copy; nominal 95% Wald CI")
+
+logistic_problem_rows = logistic_results[logistic_results$Status != "success", c(
+  "SNP_ID", "Status", "Status_Detail", "Warning_Message", "Error_Message"
+), drop = FALSE]
+if (nrow(logistic_problem_rows) > 0) {
+  print(knitr::kable(head(logistic_problem_rows, 20), caption = "First 20 diagnostic rows"))
+}
+
+
+# Extract leading rows.
+logistic_lead = head(tested_logistic_results, 1)
+primary_lead = primary_results[which.min(primary_results$P_Value_Raw), , drop = FALSE]
+logistic_only = sum(logistic_comparison$Logistic_Significant &
+                    !logistic_comparison$Primary_Significant)
+primary_only = sum(logistic_comparison$Primary_Significant &
+                    !logistic_comparison$Logistic_Significant)
+```
+
+### Comparison of association patterns {#task5-chromosome-plots}
+
+```{r task5-association-plots, fig.width=7, fig.height=5.8, out.width="100%", fig.align="center", fig.cap="Chromosome 10 association results for the primary genotypic test (top) and additive logistic likelihood-ratio test (bottom). Axes are identical. Orange marks the primary lead SNP; red marks SNPs with BH-adjusted p < 0.05. Each panel reports the number of plotted tests and BH discoveries. Heights represent raw p-values."}
+knitr::asis_output(if (knitr::is_html_output()) '<span id="fig:task5-association-plots"></span>' else "")
+# Compare the primary and sensitivity results at the same genomic positions.
+task5_plot = logistic_comparison
+task5_plot$Position_Mb = logistic_results$Position[
+  match(task5_plot$SNP_ID, logistic_results$SNP_ID)] / 1e6
+task5_plot$Primary_Log_P = -log10(pmax(task5_plot$Primary_Raw_P, .Machine$double.xmin))
+task5_plot$Logistic_Log_P = -log10(pmax(task5_plot$Logistic_Raw_P, .Machine$double.xmin))
+
+# Use the same axes.
+task5_x_limit = c(0, ceiling(max(task5_plot$Position_Mb, na.rm = TRUE) / 10) * 10)
+task5_y_limit = c(0, ceiling(max(c(task5_plot$Primary_Log_P,
+  task5_plot$Logistic_Log_P), na.rm = TRUE)) + 0.5)
+task5_lead_index = match(primary_lead$SNP_ID[1], task5_plot$SNP_ID)
+
+draw_task5_panel = function(log_p, adjusted_p, panel_title, colour, show_x = FALSE) {
+  valid = is.finite(task5_plot$Position_Mb) & is.finite(log_p)
+  significant = valid & is.finite(adjusted_p) & adjusted_p < logistic_fdr
+
+  plot(task5_plot$Position_Mb[valid], log_p[valid], type = "n",
+    xlim = task5_x_limit, ylim = task5_y_limit, xaxt = "n", las = 1,
+    xlab = if (show_x) "Position on chromosome 10 (Mb)" else "",
+    ylab = "-log10(raw p)", main = panel_title, cex.main = 1,
+    bty = "l")
+  abline(h = pretty(task5_y_limit), col = "#E6E6E6")
+  abline(v = task5_plot$Position_Mb[task5_lead_index], lty = 3, col = "#D9B99B")
+  points(task5_plot$Position_Mb[valid], log_p[valid], pch = 16, cex = 0.45,
+    col = adjustcolor(colour, alpha.f = 0.4))
+  points(task5_plot$Position_Mb[significant], log_p[significant],
+    pch = 16, cex = 0.6, col = "#BD3434")
+
+  # Highlight the same primary lead SNP in both panels.
+  if (valid[task5_lead_index]) {
+    points(task5_plot$Position_Mb[task5_lead_index], log_p[task5_lead_index],
+      pch = 21, bg = "#D47C39", col = "white", cex = 1.1)
+    text(task5_plot$Position_Mb[task5_lead_index], log_p[task5_lead_index],
+      labels = primary_lead$SNP_ID[1], pos = 3, cex = 0.75, col = "#994D1A")
+  }
+  axis(1, at = pretty(task5_x_limit),
+    labels = if (show_x) pretty(task5_x_limit) else FALSE)
+  mtext(sprintf("Tested: %s SNPs | BH discoveries: %d",
+    format(sum(valid), big.mark = ","), sum(significant)),
+    side = 3, line = 0.2, adj = 0, cex = 0.72)
+}
+
+task5_old_par = par(mfrow = c(2, 1), mar = c(3.3, 4.3, 3.1, 1),
+  mgp = c(2.5, 0.7, 0))
+draw_task5_panel(task5_plot$Primary_Log_P, task5_plot$Primary_BH_P,
+  "A. Primary: genotypic test", "#315C78")
+draw_task5_panel(task5_plot$Logistic_Log_P, task5_plot$Logistic_BH_P,
+  "B. Sensitivity: additive logistic regression", "#267F83", show_x = TRUE)
+par(task5_old_par)
+```
+
+### Comparison of SNP p-values {#task5-scatterplot}
+
+```{r task5-pvalue-scatterplot, fig.width=6, fig.height=6, out.width="90%", fig.align="center", fig.cap="Each point is a SNP tested under both models. The dashed diagonal indicates equal raw p-values. Points above the line have smaller p-values in additive logistic regression; points below have smaller p-values in the primary genotypic test. Orange highlights the primary lead SNP."}
+knitr::asis_output(if (knitr::is_html_output()) '<span id="fig:task5-pvalue-scatterplot"></span>' else "")
+# Keep SNPs with a p-value available under both models.
+scatter_results = logistic_comparison[
+  is.finite(logistic_comparison$Primary_Raw_P) &
+  is.finite(logistic_comparison$Logistic_Raw_P), , drop = FALSE]
+scatter_results$Primary_Log_P = -log10(pmax(scatter_results$Primary_Raw_P, .Machine$double.xmin))
+scatter_results$Logistic_Log_P = -log10(pmax(scatter_results$Logistic_Raw_P, .Machine$double.xmin))
+scatter_limit = c(0, ceiling(max(c(scatter_results$Primary_Log_P,
+  scatter_results$Logistic_Log_P))) + 0.5)
+
+scatter_old_par = par(mar = c(4.7, 4.7, 2.5, 2.5), mgp = c(2.8, 0.7, 0))
+plot(scatter_results$Primary_Log_P, scatter_results$Logistic_Log_P,
+  type = "n", xlim = scatter_limit, ylim = scatter_limit, asp = 1,
+  xaxs = "i", yaxs = "i", bty = "l", las = 1,
+  xlab = "Primary genotypic test: -log10(raw p)",
+  ylab = "Additive logistic LRT: -log10(raw p)")
+abline(h = pretty(scatter_limit), v = pretty(scatter_limit), col = "#EEEEEE")
+points(scatter_results$Primary_Log_P, scatter_results$Logistic_Log_P,
+  pch = 16, cex = 0.45, col = adjustcolor("#315C78", alpha.f = 0.2))
+abline(a = 0, b = 1, lty = 2, col = "#777777", lwd = 1.2)
+
+# Highlight the primary lead SNP.
+scatter_lead_index = match(primary_lead$SNP_ID[1], scatter_results$SNP_ID)
+if (!is.na(scatter_lead_index)) {
+  points(scatter_results$Primary_Log_P[scatter_lead_index],
+    scatter_results$Logistic_Log_P[scatter_lead_index],
+    pch = 21, bg = "#D47C39", col = "white", cex = 1.2)
+  text(scatter_results$Primary_Log_P[scatter_lead_index],
+    scatter_results$Logistic_Log_P[scatter_lead_index],
+    labels = primary_lead$SNP_ID[1], pos = 2, cex = 0.8, col = "#994D1A")
+}
+legend("topleft", legend = c("Equal raw p-values", "Primary lead SNP"),
+  lty = c(2, NA), pch = c(NA, 21), col = c("#777777", "white"),
+  pt.bg = c(NA, "#D47C39"), bty = "n", cex = 0.8)
+mtext(sprintf("Matched tests: %s SNPs", format(nrow(scatter_results), big.mark = ",")),
+  side = 3, line = 0.3, adj = 0, cex = 0.8)
+par(scatter_old_par)
+```
+
+The primary 1% MAF cutoff retained 27,035 variants. Raising the cutoff to 5% in the sensitivity run removed 2,680 additional variants, leaving 24,355. Both runs retained the same 493 individuals, comprising 266 cases and 227 controls. As shown in the [primary and sensitivity results table](#task5-summary-table), both models successfully tested all 27,035 SNPs at the primary 1% cutoff. Neither model yielded a BH discovery at either cutoff.
+
+At the 1% MAF cutoff, rs2776932 had the lowest raw p-value under both models. Its genotypic-test p-value was 9.88e-05 (BH-adjusted p = 1.0000). The [logistic odds-ratio table](#task5-odds-ratio-table) reports a logistic p-value of 6.65e-05 (BH-adjusted p = 0.6509), with an estimated odds ratio of 1.96 per additional T allele and a nominal 95% Wald interval of 1.40 to 2.74. This fit used 492 individuals with nonmissing genotypes. The interval describes uncertainty in the estimated effect under the additive model. The interval excludes 1 at the nominal level, while chromosome-wide significance is evaluated using the BH-adjusted p-value. The p-value comes from the likelihood-ratio test, while the interval uses a Wald approximation.
+
+The [aligned chromosome 10 plots](#fig:task5-association-plots) show the lead signal at approximately 33.6 Mb under both models. Their identical axes allow comparison of the genomic positions and nominal strength of the signals, while the panel annotations confirm zero BH discoveries. The [p-value scatterplot](#fig:task5-pvalue-scatterplot) shows how the nominal evidence changes for individual SNPs: points above the diagonal have smaller logistic-regression p-values, while points below have smaller primary-test p-values. The highlighted lead SNP lies above the diagonal, consistent with its smaller logistic p-value. Departures in both directions show that changing the model does not uniformly strengthen the evidence.
+
+The lead SNP's raw p-values and odds ratio were the same at both MAF cutoffs. When we lowered the cutoff from 5% to 1%, the BH-adjusted p-value rose from 0.9741 to 1.0000 for the genotypic test and from 0.5863 to 0.6509 for logistic regression. BH adjustment depends on the number and ranks of p-values in the testing family. Some Monte Carlo p-values for other SNPs can also vary because filtering changes the sequence of simulated tests. The genetic-model comparison holds the SNP set fixed and uses the same individuals for each SNP, so its p-value differences reflect model assumptions and test calculations.
+
+# 6. Conclude and submit
+
+Answer the research question in a short conclusion. Separate association evidence and causal claims. Discuss limited sample size, single-chromosome coverage, simulation design and the absence of additional covariates.
+
+Answer:
+
+The primary research question of this study asked which specific variants on chromosome 10 show statistically significant association with the case/control phenotype. After the precise quality control (removing variants with low MAF, high missingness, and individuals with extreme heterozygosity) and testing via both a 2-df genotypic Pearson $\chi^2$ model and a logistic regression model, no variants show a statistically significant association with the disease. We examined local LD around rs2776932 in Task 4 because it had the smallest raw p-value in the primary association analysis (\(p = 9.88 \times 10^{-5}\)). Across all tested SNPs, none reached statistical significance after Benjamini–Hochberg correction at a 5\% false discovery rate. Therefore, we conclude that we could not enhance our model and the approach in task 3 is already robust. There may be an association but our studies did not show them.
+
+Association Evidence vs. Causal Claims
+
+It is important to separate statistical association from biological causality. Even if our lead SNP had achieved genome-wide significance, we still could not claim that this specific variant causes the disease. As we saw in our regional analysis (Task 4), nearby variants like rs2776934 are in near-perfect linkage disequilibrium ($r^2 = 0.9865$) with the lead SNP. Because of this, an associated variant usually just acts as a statistical tag for the causal mutation, which just happens to be on the same part of DNA.
+
+Discussion of Study Limitations
+
+The lack of significant findings makes sense when looking at some limitations of our study:
+
+\textbf{Limited Sample Size}: Our final sample of 493 people is too small to detect the genetic signals we are looking for. Most complex human diseases are polygenic, meaning they are influenced by hundreds of different variants, each slightly trigger disease risk up or down. Detecting such effects needs the participation of thousand samples. Because our sample size is so limited, our statistical tests lacked the power to to detect them which results in a false negative rather than proof that these genetic links do not exist.
+
+\textbf{Single-Chromosome Coverage}: Because we only analyzed chromosome 10, we ignored almost 95\% of the genome. We cannot see the full genetic architecture of a trait, and we could have missed association peaks which are located on other chromosomes.
+
+\textbf{Simulation Design}: Because our sample was small, a lot of low-frequency variants created sparse contingency tables with low cell counts (<5). We used Monte Carlo simulations to keep our p-values confident and avoid False Positive rate, but simulation doesn't create statistical power and compenstate other lackings. It just gives an exact calculation of the limited data we have.
+
+\textbf{Absence of Additional Covariates}: Our primary genotypic chi-squared test looked at the raw contingency table without adjusting for critical covariates like age, sex, underlying disease or environmental factors. While our PCA didn't show confident population classification, the lack of control for these non-genetic factors makes the test vulnerable to noise and reduces the overall precision of the study.
+
+#Contribution with AI:
+
+1. Debugging codes and error correction, especially in plots for more informative visualization and LaTeX errors for the explanation parts.
+2. Error proofing and exception handling within our code.
+3. Improving code efficiency and reducing runtime. We kept the original analysis logic and used AI to identify more efficient ways to write loops and apply functions across data frames. The main reasoning behind this was our unfamiliarity with the programming language R.
+4. Asking Biological questions that where out of our knowledge especially in disease identification.
+5. Mathematical Specification and formulas in LaTeX.
+6. Improving text structure, flow as well as grammar and spell checking.
+
+We reviewed AI-assisted text and code through peer reviews and walkthroughs. When a draft or implementation was ready, the group member responsible shared it with the group and explained their reasoning and approach to at least one other member. For the coding tasks, we worked in two subgroups. Two members covered Tasks 1–2, and three covered Tasks 3–5. Within each subgroup, members developed their own implementations and compared the outputs before deciding which approach to include in the report.
+
+An example:
+To check the AI-assisted association code in Task 3, we compared Emil’s, Francesca’s and Parnian's independently developed implementations on the same QC-filtered data. We checked whether they identified the same lead SNP, rs2776932, and whether either found an association that passed Benjamini–Hochberg correction. All identified the same lead SNP and yielded zero discoveries. We reviewed the 3 approaches before choosing Francesca’s implementation for the final report.
+
+
+#Contribution Statement
+
+After initial planning about the study, we partitioned the tasks into subgroups. Group 1, Zoe and Nikolina did the coding for task 1 and 2. Group 2, Emil, Parnian and Francesca did the coding for task 3,4,5. After each session of coding we had meetings on approach and results. We discussed them, analysed them and searched for further steps. At the end we all revised the document together and wrote task 6.
+
+## Task 1
+### Code    Gnoato Zoe and Popadic Nikolina
+### Comments & Interpretation    Gnoato Zoe and Popadic Nikolina
+### Slides    Gnoato Zoe and Popadic Nikolina
+## Task 2
+### Code    Gnoato Zoe and Popadic Nikolina
+### Comments & Interpretation    Gnoato Zoe and Popadic Nikolina
+### Slides    Gnoato Zoe and Popadic Nikolina
+## Task 3
+### Code Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Comments & Interpretation Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Slides Francesca Zaccarin, Parnian Hatami, Emil Sivic
+## Task 4
+### Code Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Comments & Interpretation Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Slides Francesca Zaccarin, Parnian Hatami, Emil Sivic
+## Task 5
+### Code Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Comments & Interpretation Francesca Zaccarin, Parnian Hatami, Emil Sivic
+### Slides Francesca Zaccarin, Parnian Hatami, Emil Sivic
+##Task 6
+### All
+
+Submit:
+
+1) A rendered HTML report and the R Markdown/source files needed to reproduce it (this file  with your code). 
+IMPORTANT: Use relative paths and ensure the analysis can run from the supplied input files in a fresh R session. Include random seeds for any stochastic steps.
+
+2) A pdf presentation. In the group presentation, explain QC decisions, statistical decisions and interpretation supported by your results. Every member should be able to explain these choices and a relevant part of the analysis.
+
+Assessment follows the course homework policy. Scientific reasoning, correctness, reproducibility and interpretation matter; obtaining statistically significant associations is not a grading criterion.
+
+# References {-}
+
+1. Huang Z, Zhang L, Luo M, Liu N, Wu Z, Zhang X, Chen J, Lin Z, Huang Y, Tian Y, Jiang J, Li X. (2025). Genetic fine-mapping of body weight and size traits at 120 days of age in Lion-head geese. *BMC Genomics*, 26(1), 688. [doi:10.1186/s12864-025-11879-1](https://doi.org/10.1186/s12864-025-11879-1)
+2. Privé F, Luu K, Blum MGB, McGrath JJ, Vilhjálmsson BJ. (2020). Efficient toolkit implementing best practices for principal component analysis of population genetic data. *Bioinformatics*, 36(16), 4449–4457. [doi:10.1093/bioinformatics/btaa520](https://doi.org/10.1093/bioinformatics/btaa520)
+3. Marees AT, de Kluiver H, Stringer S, Vorspan F, Curis E, Marie-Claire C, Derks EM. (2018). A tutorial on conducting genome-wide association studies: Quality control and statistical analysis. *International Journal of Methods in Psychiatric Research*, 27(2), e1608. [doi:10.1002/mpr.1608](https://doi.org/10.1002/mpr.1608)
+4. Anderson CA, Pettersson FH, Clarke GM, Cardon LR, Morris AP, Zondervan KT. (2010). Data quality control in genetic case-control association studies. *Nature Protocols*, 5(9), 1564–1573. [doi:10.1038/nprot.2010.116](https://doi.org/10.1038/nprot.2010.116)
+5. Wigginton JE, Cutler DJ, Abecasis GR. (2005). A note on exact tests of Hardy-Weinberg equilibrium. *American Journal of Human Genetics*, 76(5), 887–893. [doi:10.1086/429864](https://doi.org/10.1086/429864)
+6. PLINK 1.9 documentation. [Linkage disequilibrium](https://www.cog-genomics.org/plink/1.9/ld).
+7. Patterson N, Price AL, Reich D. (2006). Population structure and eigenanalysis. *PLoS Genetics*, 2(12), e190. [doi:10.1371/journal.pgen.0020190](https://doi.org/10.1371/journal.pgen.0020190)
+8. Chatterjee N, Chen Y-H, Luo S, Carroll RJ. (2009). Analysis of case-control association studies: SNPs, imputation and haplotypes. *Statistical Science*, 24(4), 489–502. [doi:10.1214/09-STS297](https://doi.org/10.1214/09-STS297)
