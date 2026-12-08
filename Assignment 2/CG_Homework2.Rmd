@@ -1614,7 +1614,7 @@ library(enrichplot)
 # 1. ranking statistic: sign(log2FC) * -log10(raw PValue)
 make_ranked_genes <- function(tt) {
   
-  # take p-values at .Machine$double.xmin to avoid -log10(0) = Inf
+  # we take p-values min at .Machine$double.xmin to avoid -log10(0) = Inf
   ranks <- sign(tt$logFC) * -log10(pmax(tt$PValue, .Machine$double.xmin))
   names(ranks) <- as.character(tt$EntrezID)
   
@@ -1629,6 +1629,7 @@ ranks_d2  <- make_ranked_genes(de_res[["d2"]])
 ranks_d7  <- make_ranked_genes(de_res[["d7"]])
 ranks_int <- make_ranked_genes(de_res[["interaction"]])
 
+# test
 # top upregulated and top downregulated ranked genes at d7
 head(ranks_d7, 5)
 tail(ranks_d7, 5)
