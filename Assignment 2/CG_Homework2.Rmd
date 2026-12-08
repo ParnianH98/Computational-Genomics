@@ -1166,10 +1166,6 @@ mva_normalized <- MvAplot(
 
 print(mva_normalized)
 
-# TMM normalization aims to reduce systematic shifts in the distribution of 
-# M-values. However, normalization does not necessarily remove all differences 
-# between samples, since genuine biological differences should be preserved.
-
 ```
 
 ## Answers to the questions
@@ -1329,15 +1325,6 @@ n_k^{eff} = n_k f_k
 Therefore, normalized expression values are used for exploratory comparisons,
 while raw counts are preserved for count-based differential expression 
 modelling.
-
-
-### Reference (to move)
-
-Robinson, M. D., and Oshlack, A. (2010).
-A scaling normalization method for differential expression analysis 
-of RNA-seq data.
-*Genome Biology*, 11, R25.
-https://doi.org/10.1186/gb-2010-11-3-r25
 
 
 ## Part 4 - Differential expression analysis with edgeR
