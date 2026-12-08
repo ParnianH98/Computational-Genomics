@@ -2,7 +2,6 @@
 title: "RNA-seq Analysis: From Raw Counts to Biological Interpretation"
 author:
 - "Francesca Zaccarin - 2156564"
-- "Emil Sivic - 2210965"
 - "Parnian Hatami - 2182902"
 - "Nikolina Popadic - 2197869"
 - "Zoe Gnoato - 2198888"
