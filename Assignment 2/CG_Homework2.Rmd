@@ -8,13 +8,13 @@ author:
 - "Zoe Gnoato - 2198888"
 subtitle: Group homework — instructions and report framework
 output:
-  pdf_document:
-    toc: true
-    toc_depth: '3'
   html_document:
     toc: true
     toc_depth: 3
     df_print: paged
+  pdf_document:
+    toc: true
+    toc_depth: '3'
 ---
 
 ```{r setup, include=FALSE}
@@ -210,7 +210,7 @@ Questions to address:
 
 1. What is the experimental design?
 
-It is a **2 x 2 factorial design**: two fixed, categorical factors (disease status and time after infection) that are fully crossed, giving four groups. The response is the expression of each gene, measured as RNA-seq read counts. All samples were collected after infection (d2 and d7): the dataset contains no uninfected or baseline sample. “Controls” therefore means non-asthmatic subjects who were also infected.
+It is a **2 x 2 factorial design**: two fixed, categorical factors (disease status and time after infection) that are fully crossed, giving four groups. The response is the expression of each gene, measured as RNA-seq read counts. All samples were collected after infection (d2 and d7): the dataset contains no uninfected or baseline sample. Controls therefore means non-asthmatic subjects who were also infected.
 
 2. Is the design balanced?
 
@@ -1621,6 +1621,7 @@ ranks_int <- make_ranked_genes(de_res[["interaction"]])
 head(ranks_d7, 5)
 tail(ranks_d7, 5)
 
+
 # 2. GSEA for each group
 run_gsea <- function(ranked_vec, seed = 42) {
   set.seed(seed)
@@ -1661,13 +1662,30 @@ gsea_summary <- data.frame(
 )
 print(gsea_summary)
 
-# 4. top 10 enriched pathways and leading genes for d2 and d7
+# 4. top 10 enriched pathways and their leading genes
+# d2
 cat("\n=== Top 10 GO Enriched Terms at d2 ===\n")
 print(head(as.data.frame(gsea_d2)[, c("ID", "Description", "setSize", "NES", "p.adjust", "core_enrichment")], 10))
 
+# d7
 cat("\n=== Top 10 GO Enriched Terms at d7 ===\n")
 print(head(as.data.frame(gsea_d7)[, c("ID", "Description", "setSize", "NES", "p.adjust", "core_enrichment")], 10))
+```
 
+### Discussion on some Pathways
+**axoneme assembly** (GO:0035082 - Biological Process, BP)
+Definition: "The cellular process of constructing and organizing the axoneme-including the nucleation of microtubules from the basal body at the cell surface, assembly of the 9 + 2 microtubule scaffold, and attachment of dynein arms and radial spokes."
+
+This BP is heavily downregulated in asthmatic patients at Day 7 ($\text{NES} = -2.87$), showing that while healthy airway epithelium cells rebuilds damaged cilia by Day 7, asthmatic epithelium fails to recover cilia.The contributing genes are shown in the dataframe above.
+
+**Microtubule bundle formation** (GO:0001578, Biological Process-BP) 
+Definition: "This BP refers to the cross-linking of parallel microtubules into stable, organized arrays, such as the outer microtubule doublets that form the core of respiratory cilia." 
+
+At Day 7, this process is strongly suppressed in asthmatics ($\text{NES} = -2.72$) alongside axoneme assembly and cilium movement, which shows a failure to rebuild the cytoskeletal structures needed for normal mucociliary clearance after viral injury. The contributing genes are shown in the dataframe above.
+
+For the above Enrichment Analysis, we have generated two types of plots for each time point (d2 and d7): a dotplot showing the top 10 activated ($\text{NES} > 0$) and top 10 suppressed ($\text{NES} < 0$) GO terms, and a running enrichment score (barcode) plot tracking the top three GO terms across all 22,770 ranked genes. 
+
+```{r}
 # 5. Visualizations
 # Dotplot of top + vs - GO pathways at d2
 if (nrow(as.data.frame(gsea_d2)) > 0) {
@@ -1684,7 +1702,12 @@ if (nrow(as.data.frame(gsea_d2)) > 0) {
               title = "Top 3 Enriched GO Pathways at d2 ")
   )
 }
+```
+In the above Day 2 **dotplot**, the activated panel (left) is dominated by acute **immune cells** such as granulocyte migration, leukocyte chemotaxis, and immune receptor activity, alongside two **ciliary structure** terms (axoneme and ciliary plasm), which show the largest ratios (~0.65). The suppressed panel (right) consists mainly of **basic housekeeping and metabolic** pathways, including spliceosomal complex, mRNA processing, mitochondrial gene expression, and organic acid catabolic process.
 
+The Day 2 **barcode plot** confirms these patterns across the ranked gene list. Granulocyte migration (green) and immune receptor activity (blue) rise significantly within the first 1,000-3,000 genes and peak soon at the enrichment score >= $+0.63$. This means immune recruitment genes are highly concentrated at the very top of the upregulated list. Ciliary plasm (red) rises more gradually and peaks around rank 5,500 ($\text{ES} \approx +0.61$), showing a broader, moderate upregulation across many ciliary genes at 36 hours. Not just a few extreme outliers.
+
+```{r}
 # Dotplot of top + vs - GO pathways at d7
 if (nrow(as.data.frame(gsea_d7)) > 0) {
   print(
@@ -1702,6 +1725,10 @@ if (nrow(as.data.frame(gsea_d7)) > 0) {
 }
 
 ```
+The Day 7 **dotplot** shows a reversal in ciliary pathways. In the suppressed panel (right), almost all ten top terms ($p_{\text{adj}} = 6.97 \times 10^{-9}$) relate to cilia structure and movement (axoneme assembly, cilium movement, motile cilium, cilium assembly, ciliary plasm, and axoneme) with leading gene ratios reaching ~0.70. While ciliary components were slightly higher in asthmatics at 36 hours, they become highly downregulated by Day 7, causing delayed epithelial repair. 
+
+Meanwhile, the activated panel (left) remains enriched for leukocyte degranulation, leukocyte chemotaxis, and myeloid leukocyte activation, showing that airway inflammation persists in asthmatics a week after infection while resolving in controls.   In the Day 7 barcode plot, axoneme (red), axoneme assembly (green), and ciliary plasm (blue) all slope steadily downward across the ranked list, reaching a deep negative trough of $\text{ES} \approx -0.76$ near rank 20,500 before returning to zero. The vertical tick marks are tightly packed at the far right end of the ranking (ranks 20,000-22,770), visually confirming that ciliary assembly and structural genes are heavily concentrated among the most strongly downregulated transcripts in asthmatics at Day 7. 
+
 
 ### Suggested R resources
 
@@ -1717,9 +1744,31 @@ If you believe an additional package is necessary, please discuss it with me bef
 Questions:
 
 1. Why did you choose ORA or GSEA?
+
+Both ORA and GSEA are used to see whether any GO terms are associated with our experimantal conditions but based on the course materials they differe in major parts which favored the GSEA:
+<ul>
+    <li>Input Data: ORA uses DEGs but GSEA uses a ranked list of all genes. Since we have extracted a small number of DEGs in task 4, using ORA may leave us with almost no overlaps to populate a Fisher's Exact Test table. In contrast, GSEA uses all 22,770 expressed genes ranked by the ranking statistic without passing thresholds and traverse the GO space.</li>
+    <li>Finds slight, group-level changes: GSEA looks for sets of genes that shift together in the same direction, even if each individual change is small. In our dataset, processes like ciliary assembly (KIF3B, IFT27, ARL13B, BBS2/12) and granulocyte migration (CCL26, IL1R1, CXCR4) rely on many genes changing almost at the same time rather than one or two considerable outliers.</li>
+    <li>Weighting Genes by strength by using the Running Sum <em>RS(k)</em>: In ORA's Fisher Exact Test, every gene above the cutoff counts equally as 1 regardless of their strength. However in GSEA, the <em>RS(k)</em> weights each gene in the GO by the value of its ranking statistic |<em>y<sub>i</sub></em>|<sup><em>p</em></sup>. The ranking statistic gives higher weight to genes with strong and statistically reliable shifts and accounts for differences more precisely.</li>
+    <li>Accounts for gene set size: Larger gene sets naturally get higher raw enrichment scores just because they contain more genes. GSEA fixes this by dividing the observed score by the average score from random permutations to give the Normalized Enrichment Score (NES). We also removed overly high (general) and very small GO terms (minGSSize = 15, maxGSSize = 500), so pathways of different sizes across BP, MF, and CC can be compared fairly.</li>
+</ul>
+
 2. How does the selection of genes or ranking statistic affect the results?
+
+We used the Ranking statistic ($\text{sign}(\log_2\text{FC}) \times -\log_{10}(p_{\text{raw}})$). Ranking by $\log_2\text{FC}$ would result in noisy and low-count genes with high fold changes to take place at the very top or bottom of the list. Adding sign the $\log_2\text{FC}$ will help the ranks to behave like a signed z/t statistics and prevent assigning higher weights to noisy genes that only have a big $\log_2\text{FC}$. Combining signed FC with the p-value ensures that extreme genes in addition to have a clear direction to also have a strong statistical support. $-log10(p-value)$ also helps with p-values near 0 to affect more just we should watch out for Inf. They all shape the running sum $RS(k)$ and prevents noisy outliers from promoting false pathways.
+
 3. Can an enriched pathway be interpreted as a directly measured biological activity?
+
+No. RNA-seq data only measures mRNA levels, not the actual protein amounts which account for the biological or enzyme activity, or metabolic changes. In the bulk nasal epithelial samples we studied in the GSE97668, a higher or lower pathway score can also exhibit changes in cell type expression. Such as immune cells moving into the tissue or ciliated cells being damaged and shed-rather than genes turning up or down inside a single cell type. So an enriched GO term shows a pattern at the RNA level and points to a possible biological mechanism rather than directly measuring a biological activity.
+
 4. Are your findings biologically consistent with the experimental context?
+
+Yes, very much. Rhinovirus causes acute airway inflammation and surface damage that healthy airways clear within a week, whereas asthmatic airways struggle to do. Our GSEA results match this clinical knowledge in two main ways:
+<ul>
+    <li>First, the ongoing allergic and innate inflammation: Immune pathways like granulocyte migration (NES = +2.35 at d2) and leukocyte degranulation / myeloid leukocyte activation at d7 stay turned on in asthmatics at both time points.</li>
+    <li>Second, the impaired airway repair: Ciliary pathways (axoneme, ciliary plasm, cilium assembly, and cilium movement) switch from positive enrichment at 36 hours (d2, NES = +2.31) to the strongest negative enrichment at 7 days (d7, NES = &minus;3.04), exhibiting delayed mucociliary recovery and persistent epithelial damage in asthmatic patients a week after infection.</li>
+</ul>
+
 
 ## What to submit
 
@@ -1757,7 +1806,7 @@ If you believe an additional package is necessary, please discuss it with me bef
 
 ## Use of AI tools
 
-<!-- Add your groups AI-use statement here before submission. -->
+We used AI mainly for biological questions (what Rhinovirus does and what each GO term means), cleaner visualization and code debugging. Also, we contributed to Google Search (Gemini) to change ordinary ranking statistics and find a formula fitting our data the best.
 
 You may use AI tools to support your learning, for example to understand unfamiliar R commands, clarify concepts, or help identify and correct errors in your code.
 
