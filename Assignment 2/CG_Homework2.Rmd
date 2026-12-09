@@ -1374,7 +1374,7 @@ con4
 
 
 ```
-
+We chose a less restrictive (more permissive) filtering approach, removing only genes with zero counts across all samples rather than applying a stricter filter (e.g., a minimum count), so as not to discard potentially informative lowly expressed genes a priori.
 
 
 ### Statistical model
@@ -1429,7 +1429,9 @@ The 22,770 genes remaining after the removal of the genes with zero counts in al
 As established in Part 1, we assume that the 29 samples are independent.
 
 
-**Hypotheses.** One two-sided test is performed for every gene. For the d2 and d7 contrasts, a positive log2 fold change indicates higher expression in asthmatic subjects. For the interaction contrast, a positive log2 fold change indicates that the difference between asthmatic and non-asthmatic subjects is larger at d7 than at d2. 
+**Hypotheses.** One two-sided test is performed for every gene. 
+For the d2 and d7 contrasts, a positive log2 fold change indicates higher expression in asthmatic subjects. 
+For the interaction contrast, a positive log2 fold change indicates that the difference between asthmatic and non-asthmatic subjects is larger at d7 than at d2. 
 Let $\beta_g$ be the coefficient of group $g$ (A = asthmatics, C = controls).
 
 | Question | Contrast | $H_0$ | $H_1$ |
@@ -1459,22 +1461,22 @@ For each analysis:
 
 ```{r edger-fit}
 
-# STEP 1 - edgeR object with RAW counts
+# edgeR object with RAW counts
 dge4 <- DGEList(counts = counts4, genes = gene_annot)
 
-# STEP 2 - Calculate TMM factors using edgeR (for comparison)
+# Calculate TMM factors using edgeR (for comparison)
 dge4 <- calcNormFactors(dge4)
 
 edgeR_factors <- dge4$samples$norm.factors
 
-# STEP 3 - Retrieve manually calculated TMM factors (Part 3)
+# STEP 4 - Retrieve manually calculated TMM factors (Part 3)
 own_factors <- scaling_factors[rownames(dge4$samples)]
 
 # Check that all factors are available and positive
 stopifnot(!anyNA(own_factors), all(own_factors > 0))
 own_factors <- own_factors / exp(mean(log(own_factors)))
 
-# STEP 4 - Compare manually calculated and edgeR TMM factors
+# Compare manually calculated and edgeR TMM factors
 own_log2   <- log2(own_factors)
 edger_log2 <- log2(edgeR_factors)
 
@@ -1490,15 +1492,15 @@ abline(0, 1, lty = 2)
 tmm_cor <- round(cor(own_log2, edger_log2), 3)
 cat("Correlation between TMM factors:", tmm_cor, "\n")
 
-# STEP 5 - Use manually calculated TMM factors for the analysis
+# Use manually calculated TMM factors for the analysis
 dge4$samples$norm.factors <- own_factors
 
-# STEP 6 - Estimate dispersions using manual TMM factors
+# STEP 5 - Estimate dispersions using manual TMM factors
 dge4 <- estimateGLMCommonDisp(dge4, design4, verbose = TRUE)
 dge4 <- estimateGLMTrendedDisp(dge4, design4)
 dge4 <- estimateGLMTagwiseDisp(dge4, design4)
 
-# STEP 7 - Fit the model
+# STEP 6 - Fit the model
 fit4 <- glmFit(dge4, design4)
 ```
 
@@ -1509,7 +1511,7 @@ The two sets of factors are highly correlated and the points lie close to the di
 
 ```{r edger-tests}
 
-# STEP 5 - Likelihood ratio test for each contrast + Benjamini-Hochberg correction.
+# STEP 7 - Likelihood ratio test for each contrast + Benjamini-Hochberg correction.
 # The correction is applied separately to each of the three analyses.
 get_de <- function(contrast_name) {
   lrt <- glmLRT(fit4, contrast = con4[, contrast_name])
@@ -1519,7 +1521,7 @@ get_de <- function(contrast_name) {
 }
 de_res <- sapply(colnames(con4), get_de, simplify = FALSE)  
 
-# STEP 6 - Summary of the three analyses
+# STEP 8 - Summary of the three analyses
 de_summary <- do.call(rbind, lapply(names(de_res), function(cn) {
   tt <- de_res[[cn]]
   data.frame(Analysis         = cn,
@@ -1540,6 +1542,10 @@ n_both  <- length(intersect(sig_ids$d2, sig_ids$d7))
 
 For each contrast we use the likelihood ratio test (`glmLRT`) and `topTags` with Benjamini-Hochberg correction. With thousands of genes tested, raw p-values would give many false positives, whereas the false discovery rate (FDR) controls the expected proportion of false positives among the genes called significant.
 
+All three contrasts evaluate the same 22,770 genes remaining after filtering out genes with zero counts across all samples. 
+At d2, 1,386 genes have a raw p-value $\le 0.05$ and 31 pass the $\text{FDR} \le 0.05$ threshold, with most showing higher expression in asthmatics than in controls (23 with $\text{logFC} > 0$ vs 8 with $\text{logFC} < 0$). 
+At d7, the signal is stronger, with 2,138 genes showing raw $p \le 0.05$ and 100 significant genes at $\text{FDR} \le 0.05$, again with most showing higher expression in asthmatics than in controls (81 with $\text{logFC} > 0$ vs 19 with $\text{logFC} < 0$). 
+The interaction contrast yields 0 significant genes at $\text{FDR} \le 0.05$ (out of 890 with raw $p \le 0.05$) indicating no robust evidence that the asthmatic-vs-control difference changes between d2 and d7. 
 
 **What is a log2 fold change?** The log2 fold change is the base-2 logarithm of the ratio between the fitted mean expression levels in the two conditions being compared. A value of +1 means a two-fold increase, +2 a four-fold increase, -1 a two-fold decrease and 0 no change. 
 
@@ -1561,7 +1567,7 @@ int_top <- de_res$interaction[order(de_res$interaction$FDR), ][1, ]
 
 ```
 
-**Sensitivity analysis.** We repeat the analysis with the quasi-likelihood F test, which accounts for the uncertainty in the estimate of the dispersion and is more conservative.
+**Sensitivity analysis.** We repeat the analysis with the quasi-likelihood F test, which accounts for the uncertainty in the estimate of the dispersion and is generally more conservative.
 
 ```{r edger-ql}
 
@@ -1577,9 +1583,8 @@ sens
 
 ```
 
-**Plots.** For each analysis we show the MD plot (log2 fold change against average expression; in red the genes with FDR <= 0.05) and the histogram of the raw p-values. If no gene were differentially expressed, the histogram would be flat; real differential expression produces a peak near zero.
-
-```{r edger-plots, fig.width=9, fig.height=4.5}
+For each analysis we show the MD plot (log2 fold change against average expression; in red the genes with FDR <= 0.05), the Volcano plot ($-\log_{10}$ raw p-value against log2 fold change; in red the genes with FDR <= 0.05), and the histogram of the raw p-values. If no gene were differentially expressed, the histogram would be flat; real differential expression produces a peak near zero.
+```{r edger-plots, fig.width=12, fig.height=4}
 
 for (cn in names(de_res)) {
   tt         <- de_res[[cn]]
@@ -1606,9 +1611,9 @@ for (cn in names(de_res)) {
 
 ```
 
-At d7 the histogram shows a clear peak near zero on top of a flat background, and most significant genes in the MD plot are more expressed in asthmatic subjects and have medium to high expression. 
-At d2 the peak is weaker, and for the interaction the histogram is essentially flat, in agreement with the number of significant genes. In the MD plot the lowly expressed genes (left side) show large but unreliable fold changes. The bar at p close to 1 corresponds to genes with very few reads, for which the test has almost no information.
-In interaction the histogram is flat and it has only a peak near 1 and we don't have any red point in the MD plot as expected.
+At d7, the raw p-value histogram shows a clear peak near zero on top of a flat background, and in the MD plot most significant genes ($\text{FDR} \le 0.05$, in red) have medium-to-high expression and higher expression in asthmatic subjects ($\log_2 \text{FC} > 0$). 
+At d2, the peak near zero is weaker and fewer red points appear, with a similar tendency toward positive $\log_2 \text{FC}$. Across the MD and volcano plots, lowly expressed genes (on the left of the MD plot) can show large but unreliable fold changes, and the bar near $p = 1$ in the histograms reflects genes with very low counts for which the test carries little information. 
+Finally, for the interaction, the histogram is essentially flat with a peak near 1—consistent with 0 significant genes—and neither the MD plot nor the volcano plot shows any red points, as genes with larger fold changes do not reach significance after multiple-testing correction.
 
 
 ```{r edger-boxplots, fig.width=11, fig.height=7}
@@ -1631,7 +1636,9 @@ plot_top_genes("d7")
 
 ```
 
-At d2 the genes with the smallest FDR (e.g. ANO1 and SERPINB2) are clearly higher in asthmatic subjects, with no overlap between the boxes of asthmatic and control subjects; ANO1 shows a similar difference at d7. CST2, CCL26 and HRH4 have low expression and very low values in controls, so their very large fold changes are less reliable. At d7 TPSB2, CPA3,GATA2 and TPSAB1 are close to zero in controls and highly variable in asthmatic subjects. For several genes selected at d2 (e.g. SERPINB2, CST2, HRH4) the values in asthmatic subjects appear lower at d7 than at d2, but with only four asthmatic samples at d2 this cannot be distinguished from sampling variability, and the interaction test does not provide robust evidence of a change.
+
+At d2 the genes with the smallest FDR (e.g. ANO1 and SERPINB2) are clearly higher in asthmatic subjects, with no overlap between the boxes of asthmatic and control subjects; ANO1 shows a similar difference at d7. CST2, CCL26 and HRH4 have low expression and very low values in controls, so their very large fold changes are less reliable. 
+At d7 TPSB2, CPA3,GATA2 and TPSAB1 are close to zero in controls and highly variable in asthmatic subjects. For several genes selected at d2 (e.g. SERPINB2, CST2, HRH4) the values in asthmatic subjects appear lower at d7 than at d2, but with only four asthmatic samples at d2 this cannot be distinguished from sampling variability, and the interaction test does not provide robust evidence of a change.
 
 
 Finally, an MDS plot of the samples shows whether samples group by condition and whether there are outliers or structure that is not explained by group or time.
@@ -1648,7 +1655,7 @@ Questions:
 
 1. Why is it important to consider both experimental factors?
 
-The biological question is how the difference between asthmatic and non-asthmatic subjects changes in time, so both disease status and time after infection must be in the model. The two factors are fully crossed (every combination is observed), so the model can estimate the asthma effect separately at d2 and d7. A model with only `GROUP` would possibly average a early (36 h) and late (7 days) response, increasing the residual variance and reducing power; a model with only `DAY` would ignore the disease. 
+The biological question is how the difference between asthmatic and non-asthmatic subjects changes in time, so both disease status and time after infection must be in the model. The two factors are fully crossed (every combination is observed), so the model can estimate the asthma effect separately at d2 and d7. A model with only `GROUP` would possibly average an early (36 h) and late (7 days) response, increasing the residual variance and reducing power; a model with only `DAY` would ignore the disease. 
 
 2. What does an interaction between the factors mean biologically?
 
@@ -1670,11 +1677,14 @@ Furthermore, comparing the total number of significant genes at d2 and d7 is mis
 
 - **Unbalanced design and power:** the groups have 6, 10, 4 and 9 samples, so the power differs between the comparisons, especially at d2. A non-significant result is not evidence of no difference, and the absence of a significant interaction does not prove that the asthma effect is constant in time.
 
-- **Lowly expressed genes:** only the genes with zero counts in all samples were removed; genes with very few reads remain and can show large but unreliable fold changes (as the gene of the interaction analysis shows). 
+- **Lowly expressed genes:** only the genes with zero counts in all samples were removed; genes with very few reads remain and can show large but unreliable fold changes. 
 
 - **Design of the study:** as noted in Part 1, there are no uninfected or baseline samples, so the differences between asthmatic and non-asthmatic subjects cannot be attributed specifically to the response to infection; there are also no covariates (age, sex, batch, cell composition), so the results show associations, not causal effects.
 
 - **Statistical and biological significance:** the FDR measures the strength of the evidence, not the size or the biological relevance of the difference; the interpretation needs the log2 fold change, the expression level and biological knowledge.
+
+
+
 
 
 ## Part 5 - Functional annotation and enrichment analysis
