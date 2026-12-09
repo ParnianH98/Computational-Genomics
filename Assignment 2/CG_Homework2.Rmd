@@ -1472,8 +1472,6 @@ own_factors <- scaling_factors[rownames(dge4$samples)]
 
 # Check that all factors are available and positive
 stopifnot(!anyNA(own_factors), all(own_factors > 0))
-
-# Normalize factors so that their geometric mean is 1
 own_factors <- own_factors / exp(mean(log(own_factors)))
 
 # STEP 4 - Compare manually calculated and edgeR TMM factors
@@ -1504,31 +1502,14 @@ dge4 <- estimateGLMTagwiseDisp(dge4, design4)
 fit4 <- glmFit(dge4, design4)
 ```
 
-The model is fitted on the raw counts, with the library sizes and the TMM scaling factors computed by edgeR as an offset.  
-
-As a consistency check, the TMM factors implemented by hand in Part 3 are compared with those of edgeR.
-
-```{r edger-tmm-check, fig.width=5.5, fig.height=5}
-
-own_log2   <- log2(scaling_factors[rownames(dge4$samples)])   # factors computed in Part 3
-edger_log2 <- log2(dge4$samples$norm.factors)                 # factors computed by edgeR
-own_log2   <- own_log2   - mean(own_log2)
-edger_log2 <- edger_log2 - mean(edger_log2)
-
-plot(own_log2, edger_log2, pch = 16, col = sample_cols,
-     xlab = "Own TMM factors (Part 3), log2, centred",
-     ylab = "edgeR TMM factors, log2, centred", main = "Own TMM vs edgeR TMM")
-abline(0, 1, lty = 2)
-tmm_cor <- round(cor(own_log2, edger_log2), 3)
-
-```
+The model is fitted on the raw counts, with the library sizes and the TMM scaling factors as an offset.  
 
 The two sets of factors are highly correlated and the points lie close to the diagonal.
-The model uses the factors computed by edgeR.
+
 
 ```{r edger-tests}
 
-# STEP 5 - Likelihood ratio test for each contrast + Benjamini-Hochberg correction
+# STEP 5 - Likelihood ratio test for each contrast + Benjamini-Hochberg correction.
 # The correction is applied separately to each of the three analyses.
 get_de <- function(contrast_name) {
   lrt <- glmLRT(fit4, contrast = con4[, contrast_name])
@@ -1601,14 +1582,23 @@ sens
 ```{r edger-plots, fig.width=9, fig.height=4.5}
 
 for (cn in names(de_res)) {
-  tt  <- de_res[[cn]]
-  pcl <- ifelse(tt$FDR <= 0.05, "red", "grey60")
-  par(mfrow = c(1, 2))
+  tt         <- de_res[[cn]]
+  pcl        <- ifelse(tt$FDR <= 0.05, "red", "grey60")
+  neglog10_p <- -log10(pmax(tt$PValue, .Machine$double.xmin))
+  par(mfrow = c(1, 3))
 
+  # 1. MD plot
   plot(tt$logCPM, tt$logFC, pch = 16, cex = 0.4, col = pcl,
        xlab = "Average log2 CPM", ylab = "log2 fold change", main = paste("MD plot -", cn))
   abline(h = 0, lty = 2)
 
+  # 2. Volcano plot
+  plot(tt$logFC, neglog10_p, pch = 16, cex = 0.4, col = pcl,
+       xlab = "log2 fold change", ylab = expression(-log[10](raw~p-value)),
+       main = paste("Volcano plot -", cn))
+  abline(v = 0, lty = 2)
+
+  # 3. Raw p-value histogram
   hist(tt$PValue, breaks = 40, col = "steelblue", border = "white",
        xlab = "raw p-value", main = paste("p-value histogram -", cn))
   par(mfrow = c(1, 1))
@@ -1616,7 +1606,9 @@ for (cn in names(de_res)) {
 
 ```
 
-At d7 the histogram shows a clear peak near zero on top of a flat background, and most significant genes in the MD plot are more expressed in asthmatic subjects and have medium to high expression. At d2 the peak is weaker, and for the interaction the histogram is essentially flat, in agreement with the number of significant genes. In the MD plot the lowly expressed genes (left side) show large but unreliable fold changes. The bar at p close to 1 corresponds to genes with very few reads, for which the test has almost no information.
+At d7 the histogram shows a clear peak near zero on top of a flat background, and most significant genes in the MD plot are more expressed in asthmatic subjects and have medium to high expression. 
+At d2 the peak is weaker, and for the interaction the histogram is essentially flat, in agreement with the number of significant genes. In the MD plot the lowly expressed genes (left side) show large but unreliable fold changes. The bar at p close to 1 corresponds to genes with very few reads, for which the test has almost no information.
+In interaction the histogram is flat and it has only a peak near 1 and we don't have any red point in the MD plot as expected.
 
 
 ```{r edger-boxplots, fig.width=11, fig.height=7}
@@ -1641,8 +1633,8 @@ plot_top_genes("d7")
 
 At d2 the genes with the smallest FDR (e.g. ANO1 and SERPINB2) are clearly higher in asthmatic subjects, with no overlap between the boxes of asthmatic and control subjects; ANO1 shows a similar difference at d7. CST2, CCL26 and HRH4 have low expression and very low values in controls, so their very large fold changes are less reliable. At d7 TPSB2, CPA3,GATA2 and TPSAB1 are close to zero in controls and highly variable in asthmatic subjects. For several genes selected at d2 (e.g. SERPINB2, CST2, HRH4) the values in asthmatic subjects appear lower at d7 than at d2, but with only four asthmatic samples at d2 this cannot be distinguished from sampling variability, and the interaction test does not provide robust evidence of a change.
 
-Finally, an MDS plot of the samples shows whether samples group by condition and whether there are outliers or structure that is not explained by group or time.
 
+Finally, an MDS plot of the samples shows whether samples group by condition and whether there are outliers or structure that is not explained by group or time.
 ```{r edger-mds, fig.width=6, fig.height=5}
 
 plotMDS(dge4, labels = NULL, pch = 16, col = sample_cols, main = "MDS plot of the samples")
@@ -1683,6 +1675,10 @@ Furthermore, comparing the total number of significant genes at d2 and d7 is mis
 - **Design of the study:** as noted in Part 1, there are no uninfected or baseline samples, so the differences between asthmatic and non-asthmatic subjects cannot be attributed specifically to the response to infection; there are also no covariates (age, sex, batch, cell composition), so the results show associations, not causal effects.
 
 - **Statistical and biological significance:** the FDR measures the strength of the evidence, not the size or the biological relevance of the difference; the interpretation needs the log2 fold change, the expression level and biological knowledge.
+
+
+
+
 
 
 
