@@ -1329,7 +1329,7 @@ modelling.
 
 
 
- ## Part 4 - Differential expression analysis with edgeR
+## Part 4 - Differential expression analysis with edgeR
 
 Use edgeR to investigate the effects of the experimental conditions on gene expression.
 
@@ -1343,7 +1343,7 @@ Formulate the null and alternative hypotheses corresponding to the comparisons y
 
 library(edgeR)
 
-# STEP 1 - Remove the genes with zero counts in all samples
+# STEP 1 - Remove the genes with zero counts in all samples.
 # These genes carry no information about differences between groups and only increase the number
 # of tests. 
 all_zero <- rowSums(counts) == 0
@@ -1372,10 +1372,10 @@ con4 <- makeContrasts(
   levels = design4)
 con4
 
+
 ```
 
 
-#***********************************************
 
 ### Statistical model
 
@@ -1387,7 +1387,8 @@ $$
 r_{ij} \sim NB(\mu_{ij}, \phi_i)
 $$
 
-where \(\mu_{ij}\) is the expected read count and \(\phi_i\) is the gene-specific dispersion parameter. The negative binomial distribution has variance:
+where \(\mu_{ij}\) is the expected read count and \(\phi_i\) is the gene-specific dispersion parameter. 
+The negative binomial distribution has variance:
 
 $$
 Var(r_{ij}) = \mu_{ij} + \phi_i \mu_{ij}^2
@@ -1410,16 +1411,16 @@ where:
 - \(X_{jg}\) is the indicator variable identifying whether sample \(j\) belongs to condition \(g\);
 - \(\beta_{ig}\) is the regression coefficient for gene \(i\) in condition \(g\).
 
-The product \(n_j f_j\) represents the effective library size. TMM normalization is incorporated into the model through this effective library size, rather than by directly modifying the raw read counts.
+The product \(n_j f_j\) represents the effective library size. TMM normalization is incorporated into the model through this effective library size.
 
 The design matrix was constructed using a four-level condition factor, corresponding to Controls at day 2, Controls at day 7, Asthmatics at day 2 and Asthmatics at day 7. A no-intercept parameterization was used, allowing each coefficient to represent the expression level associated with one experimental condition.
-##*************************************************************************
 
 
 **Design matrix.** The experiment is a 2 x 2 factorial design: disease status (`GROUP`) and time after infection (`DAY`). Both factors are needed, because the question is how the asthma effect changes in time. The design has no intercept, so there is one column per group and each coefficient is the log of the mean (normalized) expression of that group. In this way every comparison of interest is a simple contrast written with `makeContrasts`. This is equivalent to the factorial model `~ GROUP * DAY`: same fitted values and same tests, only the meaning of the coefficients differs. 
 The 22,770 genes remaining after the removal of the genes with zero counts in all samples are tested in each analysis.
 
 | Column of the design | Biological meaning |
+|---|---|
 | `Controls_d2` | non-asthmatic subjects, 36 h after infection |
 | `Controls_d7` | non-asthmatic subjects, 7 days after infection |
 | `Asthmatics_d2` | asthmatic subjects, 36 h after infection |
@@ -1432,11 +1433,9 @@ As established in Part 1, we assume that the 29 samples are independent.
 Let $\beta_g$ be the coefficient of group $g$ (A = asthmatics, C = controls).
 
 | Question | Contrast | $H_0$ | $H_1$ |
-
+|---|---|---|---|
 | Q1. Asthmatics vs controls at d2 | `Asthmatics_d2 - Controls_d2` | $\beta_{A,d2} - \beta_{C,d2} = 0$: same expression in the two groups at d2 | $\beta_{A,d2} - \beta_{C,d2} \neq 0$ |
-
 | Q2. Asthmatics vs controls at d7 | `Asthmatics_d7 - Controls_d7` | $\beta_{A,d7} - \beta_{C,d7} = 0$: same expression in the two groups at d7 | $\beta_{A,d7} - \beta_{C,d7} \neq 0$ |
-
 | Q3. Interaction | `(Asthmatics_d7 - Controls_d7) - (Asthmatics_d2 - Controls_d2)` | $(\beta_{A,d7} - \beta_{C,d7}) - (\beta_{A,d2} - \beta_{C,d2}) = 0$: the asthmatic-vs-control difference is the same at d2 and d7 | the difference changes between d2 and d7 |
 
 
@@ -1460,24 +1459,52 @@ For each analysis:
 
 ```{r edger-fit}
 
-# STEP 1 - edgeR object with the RAW counts
+# STEP 1 - edgeR object with RAW counts
 dge4 <- DGEList(counts = counts4, genes = gene_annot)
 
-# STEP 2 - TMM scaling factors
+# STEP 2 - Calculate TMM factors using edgeR (for comparison)
 dge4 <- calcNormFactors(dge4)
-dge4$samples    
 
-# STEP 3 - fit values of phi
-dge4 <- estimateGLMCommonDisp(dge4, design4, verbose = TRUE)   # phi common to all genes
-dge4 <- estimateGLMTrendedDisp(dge4, design4)                  # phi as a function of the mean
-dge4 <- estimateGLMTagwiseDisp(dge4, design4)                  # gene-specific phi
+edgeR_factors <- dge4$samples$norm.factors
 
-# STEP 4 - Fit of the model to every gene (accounts for raw NB data and scaling factors and seq. depth)
+# STEP 3 - Retrieve manually calculated TMM factors (Part 3)
+own_factors <- scaling_factors[rownames(dge4$samples)]
+
+# Check that all factors are available and positive
+stopifnot(!anyNA(own_factors), all(own_factors > 0))
+
+# Normalize factors so that their geometric mean is 1
+own_factors <- own_factors / exp(mean(log(own_factors)))
+
+# STEP 4 - Compare manually calculated and edgeR TMM factors
+own_log2   <- log2(own_factors)
+edger_log2 <- log2(edgeR_factors)
+
+own_log2   <- own_log2 - mean(own_log2)
+edger_log2 <- edger_log2 - mean(edger_log2)
+
+plot(own_log2, edger_log2, pch = 16, col = sample_cols,
+     xlab = "Own TMM factors (Part 3), log2, centred",
+     ylab = "edgeR TMM factors, log2, centred",
+     main = "Own TMM vs edgeR TMM")
+abline(0, 1, lty = 2)
+
+tmm_cor <- round(cor(own_log2, edger_log2), 3)
+cat("Correlation between TMM factors:", tmm_cor, "\n")
+
+# STEP 5 - Use manually calculated TMM factors for the analysis
+dge4$samples$norm.factors <- own_factors
+
+# STEP 6 - Estimate dispersions using manual TMM factors
+dge4 <- estimateGLMCommonDisp(dge4, design4, verbose = TRUE)
+dge4 <- estimateGLMTrendedDisp(dge4, design4)
+dge4 <- estimateGLMTagwiseDisp(dge4, design4)
+
+# STEP 7 - Fit the model
 fit4 <- glmFit(dge4, design4)
-
 ```
 
-The model is fitted on the raw counts, with the library sizes and the TMM scaling factors computed by edgeR as an offset.  The biological coefficient of variation is high for lowly expressed genes and decreases with the expression level.
+The model is fitted on the raw counts, with the library sizes and the TMM scaling factors computed by edgeR as an offset.  
 
 As a consistency check, the TMM factors implemented by hand in Part 3 are compared with those of edgeR.
 
@@ -1533,9 +1560,9 @@ n_both  <- length(intersect(sig_ids$d2, sig_ids$d7))
 For each contrast we use the likelihood ratio test (`glmLRT`) and `topTags` with Benjamini-Hochberg correction. With thousands of genes tested, raw p-values would give many false positives, whereas the false discovery rate (FDR) controls the expected proportion of false positives among the genes called significant.
 
 
-**What is a log2 fold change?** The log2 fold change is the base-2 logarithm of the ratio between the fitted mean expression levels in the two conditions being compared.. A value of +1 means a two-fold increase, +2 a four-fold increase, -1 a two-fold decrease and 0 no change. 
+**What is a log2 fold change?** The log2 fold change is the base-2 logarithm of the ratio between the fitted mean expression levels in the two conditions being compared. A value of +1 means a two-fold increase, +2 a four-fold increase, -1 a two-fold decrease and 0 no change. 
 
-**Most relevant genes.** The most relevant genes are those with the smallest FDR. The log2 fold change (and the corresponding fold change, 2^logFC) gives the size and direction of the effect, and the average expression (logCPM) shows how reliable the estimate is. 
+**Most relevant genes.** The most relevant genes are those with the smallest FDR. The log2 fold change (and the corresponding fold change, 2^logFC) gives the size and direction of the effect, and the average expression logCPM shows how reliable the estimate is. 
 The tables show the 15 genes with the smallest FDR in each analysis.
 
 ```{r edger-top}
@@ -1656,6 +1683,17 @@ Furthermore, comparing the total number of significant genes at d2 and d7 is mis
 - **Design of the study:** as noted in Part 1, there are no uninfected or baseline samples, so the differences between asthmatic and non-asthmatic subjects cannot be attributed specifically to the response to infection; there are also no covariates (age, sex, batch, cell composition), so the results show associations, not causal effects.
 
 - **Statistical and biological significance:** the FDR measures the strength of the evidence, not the size or the biological relevance of the difference; the interpretation needs the log2 fold change, the expression level and biological knowledge.
+
+
+
+
+
+
+
+
+
+
+
 
 
 ## Part 5 - Functional annotation and enrichment analysis
