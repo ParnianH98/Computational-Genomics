@@ -2020,7 +2020,7 @@ Yes! Rhinovirus causes acute airway inflammation and damage that healthy airways
 5. Mathematical Specification and formulas in LaTeX.
 6. Improving text structure, flow as well as grammar and spell checking.
 
-We reviewed AI-assisted text and code through peer reviews and walkthroughs. When a draft or implementation was ready, the group member responsible shared it with the group and explained their reasoning and approach to at least one other member.
+We reviewed AI-assisted text and code through peer reviews and walkthroughs. When a draft or implementation was ready, the group member responsible shared it with the group and explained their reasoning and approach to at least one other member. In addition, we held regular team meetings in which we discussed and compared the various decisions taken, weighing alternatives together before agreeing on the final direction.
 
 #Contribution Statement
 
