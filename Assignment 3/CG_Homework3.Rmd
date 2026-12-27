@@ -1,1 +1,1084 @@
-ccccccc
+---
+title: "Single-cell RNA-seq Analysis: From Raw Counts to Cell-cell Communication"
+author:
+  - "Francesca Zaccarin - 2156564"
+  - "Parnian Hatami - 2182902"
+  - "Zoe Gnoato - 2198888"
+subtitle: Computational Genomics — Group Homework 3
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Dataset: A publicly available single-cell RNA-seq dataset selected by your group.
+
+Submission: One R Markdown report, the corresponding HTML report and one presentation per group.
+
+Group presentation: As indicated in the course schedule.
+
+## Background
+
+
+Single-cell RNA sequencing allows us to investigate cellular heterogeneity, identify cell populations, characterize their transcriptional profiles and infer potential communication between different cell types.
+
+However, the results of a single-cell RNA-seq analysis depend on several methodological decisions, from preprocessing and quality control to clustering, cell-type annotation and functional interpretation.
+
+In this homework, you will develop an independent and reproducible single-cell RNA-seq analysis using the methods introduced during the lectures and laboratory sessions.
+
+Unlike the previous homework, you will select your own dataset and define the biological questions that you would like to investigate.
+
+The analytical workflow is provided, but several methodological decisions are left to your group. You are expected to explain and justify these decisions and critically evaluate their consequences.
+
+There is not necessarily a single correct analytical solution.
+
+## Part 1 – Dataset selection and biological context
+
+
+Select a publicly available human or mouse single-cell RNA-seq dataset.
+
+The dataset should:
+- Include raw gene-level counts and relevant metadata.
+- Contain multiple cell populations.
+- Be suitable for the methods introduced during the course.
+- Have a manageable size for your computational resources. Approximately 2,000–10,000 cells are recommended.
+
+Larger datasets can be considered, provided that an appropriate and reproducible subset is selected.
+
+### Suggested resources
+
+- NCBI GEO: https://www.ncbi.nlm.nih.gov/geo/
+- 10x Genomics: https://www.10xgenomics.com/datasets
+- CELLxGENE Discover: https://cellxgene.cziscience.com/datasets
+- Single Cell Expression Atlas: https://www.ebi.ac.uk/gxa/sc/home
+- Bioconductor scRNAseq: https://bioconductor.org/packages/scRNAseq/
+- Human Cell Atlas: https://data.humancellatlas.org/
+- Tabula Muris: https://tabula-muris.ds.czbiohub.org/ Your analysis must include:
+1. The source of the dataset, accession number or permanent link, and associated publication, when available.
+2. A description of the organism, tissue, experimental technology and biological context.
+3. A description of the available metadata.
+4. The biological questions that motivate your analysis.
+
+```{r dataset-selection}
+
+```
+
+
+### Questions to address
+
+- Why did you choose this dataset?
+- What biological information would you like to obtain?
+- Is any previous preprocessing or cell filtering documented?
+- Are the available data appropriate for your biological questions?
+
+## Part 2 – Data exploration and preprocessing
+
+
+Import the dataset into R and construct a SingleCellExperiment object.
+
+### 2.1 Explore the data
+
+
+Inspect the count matrix and metadata.
+
+Report:
+- Number of genes and cells.
+- Matrix format and proportion of zero counts.
+- Distribution of total counts and detected genes per cell.
+- Available gene and cell annotations.
+
+Verify that the gene and cell identifiers are correctly represented and aligned.
+
+```{r data-exploration}
+
+```
+
+
+### 2.2 Cell identification and quality control
+
+
+Investigate the quality of the available cellular profiles.
+
+Your analysis should include:
+1. Exploration of the barcode rank distribution, where appropriate.
+2. Evaluation of whether empty-droplet detection is applicable to your dataset.
+3. Calculation and visualization of relevant cell quality metrics, including mitochondrial RNA fraction where appropriate.
+4. Selection and justification of cell filtering criteria.
+5. Reporting of the number of cells removed and retained.
+
+If your dataset has already undergone cell identification or quality filtering, explain which steps can reasonably be repeated and which cannot.
+
+```{r cell-quality-control}
+
+```
+
+
+### 2.3 Doublet detection
+
+
+Investigate the presence of potential doublets.
+
+Explore the doublet detection results and explain your decision regarding the removal of predicted doublets.
+
+```{r doublet-detection}
+
+```
+
+
+### Questions to address
+
+- Which quality control metrics are informative for your dataset?
+- How did you select your filtering thresholds?
+- Could your filtering strategy remove biologically interesting cells?
+- Does a high doublet score necessarily indicate a true doublet?
+- How might preprocessing decisions affect downstream analyses?
+
+## Part 3 – Normalization and feature selection
+
+
+### 3.1 Normalization
+
+
+Normalize the data using the pooling and deconvolution approach implemented in scran.
+
+Investigate the estimated size factors and generate appropriate plots to evaluate the normalization results.
+
+Explain the distinction between raw counts, normalized counts and log-normalized expression values.
+
+```{r normalization}
+
+```
+
+
+### 3.2 Gene filtering and highly variable genes
+
+
+Investigate gene expression variability and identify highly variable genes.
+
+Select an appropriate number of HVGs for subsequent analyses and justify your choice.
+
+Report the final dimensions of your dataset and the number of selected HVGs.
+
+```{r hvg-selection}
+
+```
+
+
+### Questions to address
+
+- Why is normalization necessary even when UMI counts are available?
+- Why does scran use pooling and deconvolution?
+- How can you evaluate whether the estimated size factors are reasonable?
+- Why are HVGs useful for dimensionality reduction and clustering?
+- Could selecting a different number of HVGs affect your results?
+
+## Part 4 – Dimensionality reduction
+
+### 4.1 Principal component analysis (PCA)
+
+PCA is performed on the log-normalized expression values of the highly variable genes selected in Part 3 to reduce dimensionality while retaining the main sources of transcriptional variability among cells.
+
+Following the laboratory workflow and the approach described by Kobak and Berens (2019), we initially compute 50 principal components. The appropriate number of retained components is dataset-dependent and will be evaluated through explained variance and sensitivity analysis.
+
+Reference: [Kobak and Berens, 2019](https://doi.org/10.1038/s41467-019-13056-x).
+
+```{r pca, message=FALSE}
+library(SingleCellExperiment)
+library(scater)
+
+set.seed(1001)
+
+sce <- runPCA(sce,
+              subset_row = top.HVG,
+              exprs_values = "logcounts",
+              ncomponents = 50)
+
+plotPCA(sce)
+```
+
+#### Explained variance
+
+```{r pca-variance}
+percent.var <- attr(reducedDim(sce, "PCA"), "percentVar")
+cum.var <- cumsum(percent.var)
+
+plot(percent.var,
+     type = "b",
+     xlab = "Principal component",
+     ylab = "Percentage of variance explained",
+     main = "Scree plot")
+
+plot(cum.var,
+     type = "b",
+     xlab = "Number of principal components",
+     ylab = "Cumulative explained variance (%)",
+     main = "Cumulative explained variance")
+```
+
+#### Selection of the number of principal components
+
+To investigate the trade-off between dimensionality reduction and information retention, we compare four candidate numbers of retained principal components: 10, 20, 30 and 50.
+
+```{r pca-selection}
+pc_values <- c(10, 20, 30, 50)
+
+pca_results <- data.frame(
+  Number_of_PCs = pc_values,
+  Cumulative_Variance = round(cum.var[pc_values], 2)
+)
+
+print(pca_results)
+```
+
+The selection is based on the elbow of the scree plot, the cumulative explained variance and the sensitivity analysis presented in Section 4.2. Retaining too few components may discard biologically relevant information, whereas retaining too many may introduce noise into downstream analyses.
+
+TODO: Discuss the explained variance results and justify the selected number of principal components.
+
+#### Retained principal components
+
+```{r selected-pcs}
+# PROVISIONAL: update after PCA evaluation
+n.pcs <- 30
+
+# Store the selected principal component coordinates
+reducedDim(sce, "PCA_selected") <-
+  reducedDim(sce, "PCA")[, seq_len(n.pcs), drop = FALSE]
+```
+
+
+### 4.2 t-SNE and UMAP
+
+Both t-SNE and UMAP are initially applied to the selected principal component coordinates. Sensitivity analyses are performed by varying one parameter at a time while keeping the remaining settings and random seed constant.
+
+#### t-SNE
+
+t-SNE is a nonlinear dimensionality reduction method that aims to preserve local similarities between cells in a low-dimensional representation.
+
+Following the laboratory workflow and Kobak and Berens (2019), we initially use a perplexity of 30.
+
+```{r tsne-baseline}
+set.seed(1001)
+
+sce <- runTSNE(sce,
+               dimred = "PCA_selected",
+               perplexity = 30,
+               name = "TSNE")
+```
+
+#### Sensitivity analysis: effect of perplexity
+
+Perplexity controls the effective scale of the neighbourhood considered by t-SNE.
+
+We compare three values: 10, 30 and 50. A lower value (10) emphasizes local cellular relationships, while a higher value (50) considers broader neighbourhood structures.
+
+Reference: [Kobak and Berens, 2019](https://doi.org/10.1038/s41467-019-13056-x).
+
+```{r tsne-perplexity}
+set.seed(1001)
+
+sce <- runTSNE(sce,
+               dimred = "PCA_selected",
+               perplexity = 10,
+               name = "TSNE10")
+
+set.seed(1001)
+
+sce <- runTSNE(sce,
+               dimred = "PCA_selected",
+               perplexity = 50,
+               name = "TSNE50")
+
+plotReducedDim(sce, "TSNE10")
+plotReducedDim(sce, "TSNE")
+plotReducedDim(sce, "TSNE50")
+```
+
+#### UMAP
+
+UMAP is a nonlinear dimensionality reduction method that constructs a weighted neighbourhood graph in the input space and optimizes a low-dimensional representation of this graph.
+
+Following the laboratory workflow and the standard UMAP configuration described in the UMAP documentation, we use n_neighbors = 15 and min_dist = 0.1 as our baseline settings.
+
+Reference: [UMAP documentation – Basic parameters](https://umap-learn.readthedocs.io/en/latest/parameters.html).
+
+```{r umap-baseline}
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               dimred = "PCA_selected",
+               n_neighbors = 15,
+               min_dist = 0.1,
+               name = "UMAP")
+```
+
+#### Sensitivity analysis: effect of the number of neighbours
+
+The n_neighbors parameter controls the scale of the neighbourhoods used to construct the UMAP graph.
+
+We compare three values: 3, 15 and 30. A very small neighbourhood size (3) emphasizes local relationships and allows us to assess potential fragmentation, while a larger value (30) explores broader cellular relationships.
+
+```{r umap-neighbours}
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               dimred = "PCA_selected",
+               n_neighbors = 3,
+               min_dist = 0.1,
+               name = "UMAP3")
+
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               dimred = "PCA_selected",
+               n_neighbors = 30,
+               min_dist = 0.1,
+               name = "UMAP30")
+
+plotReducedDim(sce, "UMAP3")
+plotReducedDim(sce, "UMAP")
+plotReducedDim(sce, "UMAP30")
+```
+
+#### Sensitivity analysis: effect of minimum distance
+
+The min_dist parameter influences how tightly cells can be packed in the low-dimensional embedding, without changing the original neighbourhood graph.
+
+We compare three values: 0.01, 0.1 and 0.5. A smaller value (0.01) allows more compact groups, whereas a larger value (0.5) produces a more dispersed representation.
+
+```{r umap-min-dist}
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               dimred = "PCA_selected",
+               n_neighbors = 15,
+               min_dist = 0.01,
+               name = "UMAP_dist001")
+
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               dimred = "PCA_selected",
+               n_neighbors = 15,
+               min_dist = 0.5,
+               name = "UMAP_dist05")
+
+plotReducedDim(sce, "UMAP_dist001")
+plotReducedDim(sce, "UMAP")
+plotReducedDim(sce, "UMAP_dist05")
+```
+
+#### Sensitivity analysis: effect of the number of principal components
+
+To complement the explained variance analysis performed in Section 4.1, we investigate whether retaining 10, 20, 30 or 50 principal components influences the cellular structure observed in the UMAP representation.
+
+```{r umap-pc-sensitivity}
+for (n in pc_values) {
+
+  if (n == n.pcs) {
+
+    # Reuse the baseline UMAP
+    reducedDim(sce, paste0("UMAP_PC", n)) <-
+      reducedDim(sce, "UMAP")
+
+  } else {
+
+    reducedDim(sce, paste0("PCA_", n)) <-
+      reducedDim(sce, "PCA")[, seq_len(n), drop = FALSE]
+
+    set.seed(1001)
+
+    sce <- runUMAP(sce,
+                   dimred = paste0("PCA_", n),
+                   n_neighbors = 15,
+                   min_dist = 0.1,
+                   name = paste0("UMAP_PC", n))
+  }
+}
+
+plotReducedDim(sce, "UMAP_PC10")
+plotReducedDim(sce, "UMAP_PC20")
+plotReducedDim(sce, "UMAP_PC30")
+plotReducedDim(sce, "UMAP_PC50")
+```
+
+#### Comparison of input representations: PCA vs HVGs
+
+Following the laboratory workflow, we compare UMAP embeddings obtained using:
+
+- The selected principal component coordinates.
+- The log-normalized expression profiles of the HVGs directly.
+
+Both embeddings are generated using the same UMAP parameters and random seed to isolate the effect of the input representation.
+
+```{r umap-input-comparison}
+set.seed(1001)
+
+sce <- runUMAP(sce,
+               subset_row = top.HVG,
+               exprs_values = "logcounts",
+               n_neighbors = 15,
+               min_dist = 0.1,
+               name = "UMAP_HVG")
+
+plotReducedDim(sce, "UMAP")
+plotReducedDim(sce, "UMAP_HVG")
+```
+
+#### Discussion
+
+**Why is PCA often performed before t-SNE and UMAP?**
+
+PCA reduces the dimensionality of single-cell expression data, improving computational efficiency and potentially reducing the contribution of technical noise while retaining the main sources of transcriptional variability.
+
+**How do the selected parameters affect the resulting representations?**
+
+Perplexity and n_neighbors control the scale of cellular relationships considered by t-SNE and UMAP, respectively, whereas min_dist influences the compactness of the UMAP embedding. The number of retained principal components determines how much transcriptional information is provided to these algorithms.
+
+TODO: Discuss the observed differences between the experimental configurations and justify the selected parameters.
+
+**Does the input representation influence the observed cellular structure?**
+
+Yes. PCA changes the space in which cellular similarities are computed. Although it may reduce noise, it may also discard biologically relevant variability.
+
+TODO: Compare the UMAP embeddings obtained using PCA and HVGs directly, highlighting stable structures and relevant differences.
+
+**Can the distances between separated groups in a t-SNE or UMAP plot be directly interpreted as biological distances?**
+
+No. Both methods distort distances when projecting high-dimensional data into two dimensions. Although UMAP may preserve some broader relationships better than t-SNE, distances between separated groups cannot be directly interpreted as quantitative measures of biological similarity.
+
+**Does a visually separated group necessarily correspond to a distinct cell type?**
+
+No. A visually separated group may reflect a distinct cell type, a different cellular state, a developmental stage, technical variability or the selected dimensionality reduction parameters.
+
+Graph-based clustering, marker gene identification and reference-based cell annotation are therefore required to support biological interpretation.
+
+
+## Part 5 – Graph-based clustering
+
+### 5.1 Construction of the SNN graph
+
+Graph-based clustering aims to identify groups of cells with similar transcriptional profiles.
+
+We construct a Shared Nearest Neighbour (SNN) graph using the selected principal component coordinates from Part 4. Each vertex represents a cell, while weighted edges reflect shared neighbourhood relationships between cells.
+
+We initially set k = 10, following the laboratory workflow and the default configuration described in Orchestrating Single-Cell Analysis with Bioconductor (OSCA).
+
+Since the appropriate neighbourhood size is dataset-dependent, alternative values of k are investigated in Section 5.4.
+
+Reference: [OSCA – Graph-based clustering](https://bioconductor.org/books/3.21/OSCA.basic/clustering.html).
+
+```{r snn-graph, message=FALSE}
+library(scran)
+library(igraph)
+
+k.baseline <- 10
+
+g <- buildSNNGraph(sce,
+                   k = k.baseline,
+                   use.dimred = "PCA_selected")
+
+# Number of vertices
+vcount(g)
+
+# Number of edges
+ecount(g)
+```
+
+### 5.2 Louvain clustering
+
+The Louvain algorithm identifies communities by optimizing modularity, which compares the weight of connections within communities with the expected weight under a graph-based null model.
+
+```{r louvain-clustering}
+set.seed(1001)
+
+clust <- igraph::cluster_louvain(g)
+
+sce$Louvain <- factor(membership(clust))
+
+# Number of identified clusters
+nlevels(sce$Louvain)
+
+# Number of cells in each cluster
+table(sce$Louvain)
+
+# Modularity
+modularity(clust)
+
+# Visualization
+plotTSNE(sce, colour_by = "Louvain")
+```
+
+### 5.3 Leiden clustering
+
+Leiden extends Louvain by introducing a refinement step that improves community connectivity.
+
+To investigate the effect of the clustering algorithm, we apply Leiden to the same SNN graph using modularity as the objective function.
+
+```{r leiden-clustering}
+set.seed(1001)
+
+clust.leiden <- igraph::cluster_leiden(
+  g,
+  objective_function = "modularity",
+  weights = E(g)$weight
+)
+
+sce$Leiden <- factor(membership(clust.leiden))
+
+# Number of cells in each cluster
+table(sce$Leiden)
+```
+
+#### Comparison between Louvain and Leiden
+
+Both algorithms are compared using the same SNN graph, considering modularity, the number of clusters and their cellular composition.
+
+```{r clustering-comparison}
+comparison <- data.frame(
+  Algorithm = c("Louvain", "Leiden"),
+  Number_of_clusters = c(
+    nlevels(sce$Louvain),
+    nlevels(sce$Leiden)
+  ),
+  Modularity = c(
+    modularity(g, membership(clust),
+               weights = E(g)$weight),
+    modularity(g, membership(clust.leiden),
+               weights = E(g)$weight)
+  )
+)
+
+print(comparison)
+
+# Contingency table
+table(Louvain = sce$Louvain,
+      Leiden = sce$Leiden)
+
+# Comparison using the same embedding
+plotUMAP(sce, colour_by = "Louvain")
+plotUMAP(sce, colour_by = "Leiden")
+```
+
+TODO: Compare the two algorithms in terms of modularity, number of clusters and cellular composition.
+
+### 5.4 Sensitivity analysis: effect of the number of neighbours
+
+To investigate the influence of neighbourhood size on graph-based clustering, we compare four values of k: 5, 10, 20 and 50.
+
+The values 5, 10 and 50 follow the examples discussed in Orchestrating Single-Cell Analysis with Bioconductor (OSCA), while k = 20 provides an additional intermediate configuration.
+
+Smaller neighbourhoods may identify finer cellular populations but may also lead to excessive fragmentation. Larger neighbourhoods generally increase graph connectivity but may merge distinct cellular populations.
+
+The input representation, clustering algorithm, graph weighting scheme, resolution and random seed are kept constant to isolate the effect of k.
+
+Reference: [OSCA – Graph-based clustering](https://bioconductor.org/books/3.21/OSCA.basic/clustering.html).
+
+```{r snn-k-sensitivity}
+k_values <- c(5, 10, 20, 50)
+
+# Store the results
+k_results <- data.frame()
+
+for (k in k_values) {
+
+  if (k == k.baseline) {
+
+    # Reuse the baseline graph and partition
+    g_k <- g
+    clust_k <- clust
+
+  } else {
+
+    # Construct the SNN graph
+    g_k <- buildSNNGraph(
+      sce,
+      k = k,
+      use.dimred = "PCA_selected"
+    )
+
+    # Apply Louvain clustering
+    set.seed(1001)
+
+    clust_k <- igraph::cluster_louvain(g_k)
+  }
+
+  # Store cluster assignments
+  cluster_name <- paste0("Louvain_k", k)
+
+  sce[[cluster_name]] <- factor(membership(clust_k))
+
+  # Store summary statistics
+  k_results <- rbind(
+    k_results,
+    data.frame(
+      k = k,
+      Number_of_edges = ecount(g_k),
+      Number_of_clusters = nlevels(sce[[cluster_name]]),
+      Smallest_cluster = min(table(sce[[cluster_name]])),
+      Largest_cluster = max(table(sce[[cluster_name]]))
+    )
+  )
+}
+
+print(k_results)
+```
+
+Modularity is not used to directly compare these configurations because changing k modifies the underlying SNN graph.
+
+#### Visualization of clustering configurations
+
+```{r snn-k-visualization}
+plotUMAP(sce, colour_by = "Louvain_k5")
+plotUMAP(sce, colour_by = "Louvain_k10")
+plotUMAP(sce, colour_by = "Louvain_k20")
+plotUMAP(sce, colour_by = "Louvain_k50")
+```
+
+#### Effect of neighbourhood size on the number of clusters
+
+```{r snn-k-clusters}
+plot(k_results$k,
+     k_results$Number_of_clusters,
+     type = "b",
+     pch = 16,
+     col = "steelblue",
+     xlab = "Number of nearest neighbours (k)",
+     ylab = "Number of clusters",
+     main = "Effect of k on clustering granularity")
+```
+
+#### Comparison of cluster composition
+
+```{r snn-k-composition}
+table(Baseline = sce$Louvain,
+      k5 = sce$Louvain_k5)
+
+table(Baseline = sce$Louvain,
+      k20 = sce$Louvain_k20)
+
+table(Baseline = sce$Louvain,
+      k50 = sce$Louvain_k50)
+```
+
+TODO: Evaluate how neighbourhood size affects graph connectivity, the number and size of clusters, and the stability of cellular groups across configurations.
+
+
+### 5.5 Comparison of input representations: PCA vs HVGs
+
+Following the laboratory workflow, we investigate whether the input representation used to construct the SNN graph influences the resulting clustering.
+
+We compare two input representations:
+
+- The selected principal component coordinates.
+- The log-normalized expression profiles of the HVGs directly.
+
+The number of neighbours (k = 10), clustering algorithm and random seed are kept constant to isolate the effect of the input representation.
+
+```{r snn-hvg}
+# Construct the SNN graph directly from HVGs
+g_HVG <- buildSNNGraph(
+  sce,
+  k = k.baseline,
+  subset.row = top.HVG,
+  assay.type = "logcounts"
+)
+
+set.seed(1001)
+
+# Apply Louvain clustering
+clust_HVG <- igraph::cluster_louvain(g_HVG)
+
+# Store cluster assignments
+sce$Louvain_HVG <- factor(membership(clust_HVG))
+
+# Cluster sizes
+table(sce$Louvain_HVG)
+```
+
+#### Comparison of clustering results
+
+```{r clustering-input-comparison}
+input_results <- data.frame(
+  Input = c("PCA", "HVGs"),
+  Number_of_edges = c(
+    ecount(g),
+    ecount(g_HVG)
+  ),
+  Number_of_clusters = c(
+    nlevels(sce$Louvain),
+    nlevels(sce$Louvain_HVG)
+  ),
+  Smallest_cluster = c(
+    min(table(sce$Louvain)),
+    min(table(sce$Louvain_HVG))
+  ),
+  Largest_cluster = c(
+    max(table(sce$Louvain)),
+    max(table(sce$Louvain_HVG))
+  )
+)
+
+print(input_results)
+```
+
+#### Comparison of cluster composition and visualization
+
+Both partitions are visualized using the same UMAP embedding to ensure that the observed differences reflect changes in cluster assignments rather than changes in the visualization.
+
+```{r clustering-input-visualization}
+plotUMAP(sce, colour_by = "Louvain")
+plotUMAP(sce, colour_by = "Louvain_HVG")
+
+# Contingency table
+table(PCA = sce$Louvain,
+      HVGs = sce$Louvain_HVG)
+```
+
+TODO: Identify stable cellular groups and differences in cluster composition, and discuss the influence of PCA on graph-based clustering.
+
+
+### 5.6 Selection of the final partition
+
+The final clustering configuration is selected based on the following criteria:
+
+- Number and size distribution of clusters.
+- Consistency of cellular groups across configurations.
+- Modularity when comparing partitions obtained from the same graph.
+- Avoidance of excessive fragmentation or merging of potentially distinct cellular populations.
+
+The aim is to identify a robust and interpretable partition suitable for subsequent biological analyses.
+
+#### Summary of clustering configurations
+
+```{r final-clustering-comparison}
+configurations <- c(
+  "Louvain_k5",
+  "Louvain",
+  "Louvain_k20",
+  "Louvain_k50",
+  "Leiden",
+  "Louvain_HVG"
+)
+
+final_comparison <- data.frame(
+  Configuration = configurations,
+  Algorithm = c(
+    "Louvain", "Louvain", "Louvain",
+    "Louvain", "Leiden", "Louvain"
+  ),
+  Input = c(
+    "PCA", "PCA", "PCA",
+    "PCA", "PCA", "HVGs"
+  ),
+  k = c(5, 10, 20, 50, 10, 10),
+  Number_of_clusters = sapply(
+    configurations,
+    function(x) nlevels(sce[[x]])
+  ),
+  Smallest_cluster = sapply(
+    configurations,
+    function(x) min(table(sce[[x]]))
+  ),
+  Largest_cluster = sapply(
+    configurations,
+    function(x) max(table(sce[[x]]))
+  )
+)
+
+print(final_comparison, row.names = FALSE)
+```
+
+#### Final partition
+
+TODO: Select and justify the final clustering configuration based on the experimental results obtained in Sections 5.2–5.5.
+
+```{r final-partition}
+# PROVISIONAL: update after evaluating the results
+selected_configuration <- "Louvain"
+
+# Store the selected partition
+sce$cluster_final <- sce[[selected_configuration]]
+
+# Assign the final cluster labels
+colLabels(sce) <- sce$cluster_final
+
+# Number of final clusters
+nlevels(sce$cluster_final)
+
+# Final cluster sizes
+table(sce$cluster_final)
+
+# Visualization of the selected partition
+plotUMAP(sce, colour_by = "cluster_final")
+plotTSNE(sce, colour_by = "cluster_final")
+```
+
+
+### 5.7 Discussion
+
+**What does the graph represent in terms of relationships between cells?**
+
+The SNN graph represents transcriptional similarities between cells based on shared nearest neighbours. Its connections do not necessarily indicate physical interactions or cell-cell communication.
+
+**What is the objective of modularity-based clustering?**
+
+Modularity-based clustering aims to identify communities with stronger internal connections than expected under a graph-based null model.
+
+**How do different clustering configurations affect the number and composition of clusters?**
+
+Neighbourhood size influences clustering granularity, while the clustering algorithm and input representation may affect the number, size and composition of the identified clusters.
+
+TODO: Discuss the observed differences between Louvain and Leiden, the effect of k, and the influence of using PCA coordinates instead of log-normalized HVGs.
+
+**Why was the final partition selected?**
+
+TODO: Justify the selected partition based on the criteria and experimental results presented in Section 5.6.
+
+**Does a larger number of clusters necessarily indicate a better clustering?**
+
+No. A larger number of clusters may reveal biologically relevant cellular subpopulations but may also reflect excessive fragmentation or technical noise. Conversely, too few clusters may merge biologically distinct populations.
+
+Marker gene identification and reference-based cell annotation are necessary to further assess the biological relevance of the selected partition.
+
+
+### 5.8 Save results for downstream analyses
+
+The SingleCellExperiment object containing the dimensionality reduction results and the selected clustering partition is saved for subsequent marker gene identification, cell annotation and cell-cell communication analyses.
+
+```{r save-clustering-results}
+# Update the selected configuration before saving
+# the definitive results for downstream analyses
+
+save(
+  sce,
+  top.HVG,
+  n.pcs,
+  selected_configuration,
+  file = "sce_clustered.RData"
+)
+```
+
+## Part 6 – Cell-type annotation
+
+
+Clustering identifies groups of transcriptionally similar cells but does not directly establish their biological identity.
+
+### 6.1 Marker gene identification
+
+
+Identify candidate marker genes for the selected clusters using findMarkers().
+
+Generate appropriate visualizations, such as grouped heatmaps or expression maps, to investigate their expression patterns.
+
+Use biological knowledge and relevant literature to interpret selected marker genes.
+
+```{r marker-identification}
+
+```
+
+
+### 6.2 Reference-based annotation
+
+
+Select an appropriate annotated reference dataset and perform automatic cell-type annotation using SingleR.
+
+Possible references include publicly available annotated single-cell datasets and references provided by the Bioconductor package celldex.
+
+Report:
+1. The source and characteristics of the selected reference.
+2. The overlap between the genes in the reference and query datasets.
+3. The predicted cell-type labels and annotation scores.
+4. The results of cell-level and cluster-level annotation.
+5. The agreement between clustering, marker gene expression and reference-based annotation.
+
+Investigate ambiguous or inconsistent annotations and explain how you decided on the final cell population labels.
+
+```{r reference-annotation}
+
+```
+
+
+### Questions to address
+
+- Why are marker genes useful for cell-type annotation?
+- Why should the statistical significance of cluster marker genes be interpreted with caution?
+- Why does SingleR use Spearman correlation?
+- How does SingleR select informative marker genes?
+- What are the advantages and limitations of cell-level and cluster-level annotation?
+- How does the choice of reference dataset influence the results?
+- How confident are you in your final annotations?
+
+## Part 7 – Cell-cell communication
+
+
+Use scSeqComm to investigate potential communication between the identified cell populations.
+
+### 7.1 Selection of prior biological knowledge
+
+
+Select a ligand–receptor interaction database appropriate for your dataset.
+
+You may choose a database already available in scSeqComm or import an external resource in a compatible format.
+
+### Suggested resources
+
+- scSeqComm: https://sysbiobig.gitlab.io/scseqcomm/articles/scseqcomm.html
+- OmniPath: https://omnipath.org/intercell
+- CellPhoneDB: https://www.cellphonedb.org/
+- CellChatDB: https://github.com/jinworks/CellChat
+- CellTalkDB: http://tcm.zju.edu.cn/celltalkdb/ Describe the selected database, including its organism, source, number of interactions and relevant characteristics.
+
+For intracellular signalling analysis, select compatible receptor-to-transcription-factor and transcription factor-to-target-gene resources.
+
+Verify that gene identifiers are consistent across the expression matrix and the selected resources.
+
+```{r prior-knowledge}
+
+```
+
+
+### 7.2 Inference of cell-cell communication
+
+
+Prepare the normalized expression matrix and cell population metadata.
+
+Perform cell-cell communication analysis using scSeqComm.
+
+Your analysis should include:
+1. Estimation of intercellular signalling evidence.
+2. Estimation of intracellular signalling evidence where supported by the available resources.
+3. Selection and justification of appropriate score thresholds.
+4. Visualization of potential communication between cell populations.
+5. Investigation of at least two biologically interesting ligand–receptor interactions.
+
+Explore how changing the selection thresholds affects the resulting communication network.
+
+```{r communication-inference}
+
+```
+
+
+### 7.3 Biological interpretation
+
+
+Select a sender–receiver population pair of biological interest.
+
+Investigate the ligands, receptors and, where available, the predicted downstream intracellular responses.
+
+Perform a functional enrichment analysis of the predicted target genes where appropriate.
+
+```{r communication-interpretation}
+
+```
+
+
+### Questions to address
+
+- Why did you select this ligand–receptor database?
+- How might choosing a different database affect the results?
+- What is the difference between intercellular and intracellular signalling evidence?
+- How do the selected score thresholds affect the communication network?
+- Does a high communication score demonstrate that two cells physically interact?
+- Does ligand and receptor expression demonstrate active signalling?
+- Are the predicted interactions biologically consistent with the tissue or experimental context?
+
+## Part 8 – Conclusions and critical discussion
+
+
+Summarize your main findings.
+
+Discuss:
+- The main cell populations identified.
+- The most interesting transcriptional and communication patterns.
+- The methodological decisions that had the greatest influence on your results.
+- The limitations of the dataset and analytical methods.
+- Possible additional analyses or experiments that could support your conclusions.
+
+Distinguish between observations, computational predictions and biological hypotheses.
+
+## Suggested R resources
+
+
+You are encouraged to use the packages introduced during the laboratory sessions:
+- SingleCellExperiment
+- DropletUtils
+- scuttle
+- scater
+- scDblFinder
+- scran
+- igraph
+- SingleR
+- scSeqComm
+- clusterProfiler
+- org.Hs.eg.db / org.Mm.eg.db Additional resources for dataset retrieval, import and annotation:
+- scRNAseq
+- celldex
+- zellkonverter
+- OmnipathR
+
+## What to submit
+
+
+Each group must submit:
+1. Completed R Markdown file (.Rmd): Include all the R code, explanations of methodological choices and interpretation of the results.
+2. HTML report (.html): The report generated by knitting the completed R Markdown file.
+3. Group presentation (.pptx or .pdf): A concise presentation summarizing the biological questions, analytical approach, main results and conclusions.
+
+Include precise instructions for obtaining the dataset, reference dataset and ligand–receptor resources used in your analysis.
+
+Only one submission per group is required.
+
+## Evaluation
+
+
+This homework will contribute to your final exam grade.
+
+The evaluation will focus primarily on:
+- The appropriateness and justification of methodological choices.
+- The correctness of the analysis.
+- The ability to evaluate the consequences of analytical decisions.
+- Critical discussion of assumptions and limitations.
+- Reproducibility.
+
+Different analytical choices are acceptable, provided that they are scientifically reasonable, appropriately justified and critically evaluated.
+
+Advanced programming skills are not the main objective.
+
+## Presentation and discussion
+
+
+Each group will have 10 minutes to present its work, followed by questions and discussion.
+
+All group members must actively participate and should be prepared to answer questions about any part of the analysis.
+
+Focus on explaining your decisions and interpreting your results rather than presenting the details of the R code.
+
+## Reproducibility
+
+
+Your R Markdown file should run from beginning to end in a fresh R session.
+
+Use relative file paths, document the sources of all external data and resources, and set random seeds where appropriate.
+
+Before submitting, restart R and verify that you can successfully generate the HTML report.
+
+## Use of AI tools
+
+<!-- Add the group AI-use statement before submission. -->
+
+
+You may use AI tools to support your learning, for example to understand unfamiliar R commands, clarify concepts or identify and correct errors in your code.
+
+However, AI should support your reasoning, not replace it.
+
+You are responsible for verifying any suggestions you use and for understanding and justifying all methodological choices and results.
+
+Please include a brief AI-use statement in your report, indicating whether you used AI tools and for which purposes.
+
+Your ability to explain and critically discuss your analysis during the presentation will be an important part of the evaluation.
+
