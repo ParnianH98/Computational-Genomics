@@ -600,6 +600,8 @@ x <- x[rowSums(counts(x) != 0) > 0, ]
 set.seed(1001)
 hvg.alt <- getTopHVGs(modelGeneVar(x), n = 2000)
 
+save(x, hvg.alt, file = "sce_combinato.RData")
+
 set.seed(1001)
 a <- runPCA(sce, subset_row = top.HVG, ncomponents = 20)
 a$cluster <- clusterCells(a, use.dimred = "PCA")
