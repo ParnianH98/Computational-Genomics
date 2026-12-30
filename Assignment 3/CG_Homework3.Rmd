@@ -95,7 +95,6 @@ Report:
 Verify that the gene and cell identifiers are correctly represented and aligned.
 
 ###############################################################################################
-
 # Part 1 - Dataset e contesto biologico
 
 Fonte: 10x Genomics, *10k Heart Cells from an E18 mouse (v3 chemistry)*, Cell Ranger 3.0.0: <https://www.10xgenomics.com/datasets/10-k-heart-cells-from-an-e-18-mouse-v-3-chemistry-3-standard-3-0-0>. Organismo: topo; tessuto: cuore embrionale (E18); tecnologia: scRNA-seq a droplet con UMI (Chromium 3' v3). I metadati per cellula sono solo `Sample` e `Barcode`; non ci sono annotazioni dei tipi cellulari.
@@ -281,7 +280,7 @@ hist(log10(per.cell$sum), breaks = 50, main = "UMI totali", xlab = "log10(UMI)")
 hist(log10(per.cell$detected), breaks = 50, main = "Geni rilevati", xlab = "log10(geni)")
 par(mfrow = c(1, 1))
 
-# marker dei cardiomiociti ed emoglobine, per cellule tenute (FALSE) e scartate (TRUE)
+# marker dei cardiomiociti ed emoglobine, per cellule sotto (FALSE) e sopra (TRUE) la soglia mitocondriale
 cm <- intersect(c("Tnnt2", "Myh6", "Actc1", "Myl7", "Myl2"), rownames(sce))
 hb <- grep("^Hb[ab]-", rownames(sce), value = TRUE)
 cm.frac <- colSums(counts(sce)[cm, , drop = FALSE]) / per.cell$sum
@@ -325,16 +324,22 @@ Questi t-SNE sono **esplorativi** (normalizzazione per library size) e usati sol
 
 ```{r}
 sce.pre <- sce          # copia prima del filtro, per l'analisi di sensibilita'
-sce <- sce[, !high.mito]
-n.qc <- sum(high.mito)
+# rimuoviamo solo le cellule con molti mitocondriali E pochi geni
+soglia.geni <- median(sce$detected[!sce$high.mito])
+danneggiata <- sce$high.mito & sce$detected < soglia.geni
+soglia.geni
+table(high.mito = sce$high.mito, danneggiata)
+table(gruppo = sce.explore$gruppo, danneggiata)
+sce <- sce[, !danneggiata]
+n.qc <- sum(danneggiata)
 dim(sce)
 ```
 
 ### Risposte
 
-**Metriche informative e soglie.** Usiamo la frazione mitocondriale, con soglia adattiva (mediana + 3 MAD), come nel laboratorio. UMI e geni rilevati sono ispezionati ma non usati per filtrare, perché gli eritrociti hanno naturalmente pochi geni. Sono rimosse **`r n.before.qc - ncol(sce)` cellule** e ne restano `r ncol(sce)`.
+**Metriche informative e soglie.** Rimuoviamo solo le cellule con frazione mitocondriale sopra la soglia adattiva (mediana + 3 MAD) **e** un numero di geni inferiore alla mediana delle cellule sotto soglia (`r soglia.geni` geni). Ci discostiamo dal laboratorio perché il solo filtro mitocondriale eliminava anche cardiomiociti con migliaia di geni rilevati. La soglia sui geni è una nostra scelta, non una regola standard. Sono rimosse **`r n.qc` cellule** e ne restano `r n.before.qc - n.qc`.
 
-**Si possono perdere cellule interessanti?** Sì: i cardiomiociti sono ricchi di mitocondri. Il confronto dei marker qui sopra aiuta a valutarlo. Il limite opposto è che possono restare cellule con pochissimo RNA.
+**Si possono perdere cellule interessanti?** Il filtro combinato riduce questo rischio per i cardiomiociti. In compenso possono restare cellule danneggiate o con pochissimo RNA, da controllare dopo il clustering. L'effetto della scelta è valutato nell'analisi di sensibilità.
 
 # D. Doublet detection 
 
@@ -348,6 +353,7 @@ library(scDblFinder)
 set.seed(1001)
 scores <- computeDoubletDensity(sce)
 sce$DoubletScore <- scores
+calls.default <- doubletThresholding(data.frame(score = scores), method = "griffiths", returnType = "call")
 dbl.calls <- doubletThresholding(data.frame(score=scores),
      method = "griffiths", p = 0.01, returnType = "call")
 summary(dbl.calls)
@@ -366,13 +372,13 @@ dim(sce)
 ```{r}
 prima   <- c(length(totals), length(is.cell), length(is.cell) - n.qc)
 rimossi <- c(length(totals) - length(is.cell), n.qc, n.dbl)
-data.frame(passo = c("emptyDrops", "Filtro mitocondriale", "Doublet"),
+data.frame(passo = c("emptyDrops", "Filtro combinato", "Doublet"),
            prima = prima, rimossi = rimossi, rimasti = prima - rimossi)
 ```
 
 ### Risposte
 
-Sono segnalati `r n.dbl` doublet (`r perc.dbl`%). Usiamo `p = 0.01` perché con la soglia predefinita veniva segnalato il 14% circa delle cellule, molto più del 6% circa atteso; la scelta si basa sul tasso atteso e non garantisce le singole classificazioni. Li rimuoviamo perché profili misti possono creare cluster intermedi e falsi segnali di co-espressione. Un punteggio alto **non prova** che si tratti di un doublet: anche cellule in transizione possono averlo, mentre i doublet omotipici sono difficili da individuare.
+Sono segnalati `r n.dbl` doublet (`r perc.dbl`%). Usiamo `p = 0.01` perché con la soglia predefinita verrebbe segnalato il `r round(100 * mean(calls.default == "doublet"), 1)`% delle cellule, molto più del `r round(0.8 * length(calls.default) / 1000, 1)`% circa atteso; la scelta si basa sul tasso atteso e non garantisce le singole classificazioni. Li rimuoviamo perché profili misti possono creare cluster intermedi e falsi segnali di co-espressione. Un punteggio alto **non prova** che si tratti di un doublet: anche cellule in transizione possono averlo, mentre i doublet omotipici sono difficili da individuare.
 
 **Effetto sulle analisi successive.** Filtri permissivi lasciano cluster di cellule danneggiate o miste; filtri severi possono eliminare popolazioni vere. Entrambi cambiano size factor, HVG e cluster.
 
@@ -572,22 +578,15 @@ save(sce, top.HVG, file="sce_preprocessed.RData")
 
 # Analisi di sensibilità: il filtro mitocondriale
 
-Un'alta frazione mitocondriale può indicare un danno cellulare, ma anche una caratteristica biologica (per esempio nei cardiomiociti). Confrontiamo quindi:
+Confrontiamo l'analisi principale con il filtro usato nel laboratorio:
 
-- **principale:** si rimuovono tutte le cellule con mitocondriali sopra la soglia (mediana + 3 MAD);
-- **combinato:** si rimuovono solo quelle che hanno anche un numero di geni inferiore alla mediana delle cellule sotto soglia.
+- **combinato (principale):** si rimuovono le cellule con mitocondriali sopra la soglia e pochi geni;
+- **laboratorio:** si rimuovono tutte le cellule con mitocondriali sopra la soglia.
 
-La soglia sui geni è una scelta nostra, non una regola standard. Tutti gli altri passaggi, semi e parametri sono uguali. Il clustering qui è **preliminare** e serve solo al confronto.
+Gli altri passaggi, semi e parametri sono uguali. Il clustering qui è **preliminare** e serve solo al confronto.
 
 ```{r}
-soglia.geni <- median(sce.pre$detected[!sce.pre$high.mito])
-danneggiata <- sce.pre$high.mito & sce.pre$detected < soglia.geni
-soglia.geni
-table(high.mito = sce.pre$high.mito, danneggiata)
-table(gruppo = sce.explore$gruppo, danneggiata)
-
-# stessi passaggi dell'analisi principale
-x <- sce.pre[, !danneggiata]
+x <- sce.pre[, !sce.pre$high.mito]   # filtro del laboratorio
 set.seed(1001)
 s.alt <- computeDoubletDensity(x)
 calls.alt <- doubletThresholding(data.frame(score = s.alt), method = "griffiths",
@@ -599,8 +598,7 @@ x <- logNormCounts(x)
 x <- x[rowSums(counts(x) != 0) > 0, ]
 set.seed(1001)
 hvg.alt <- getTopHVGs(modelGeneVar(x), n = 2000)
-
-save(x, hvg.alt, file = "sce_combinato.RData")
+save(x, hvg.alt, file = "sce_laboratorio.RData")
 
 set.seed(1001)
 a <- runPCA(sce, subset_row = top.HVG, ncomponents = 20)
@@ -608,34 +606,42 @@ a$cluster <- clusterCells(a, use.dimred = "PCA")
 set.seed(1001)
 b <- runPCA(x, subset_row = hvg.alt, ncomponents = 20)
 b$cluster <- clusterCells(b, use.dimred = "PCA")
-b$recuperata <- b$high.mito
+a$recuperata <- a$high.mito   # tenute solo grazie al filtro combinato
 ```
 
 ## Quanto cambiano i risultati?
 
 ```{r}
-data.frame(scenario = c("principale", "combinato"), cellule = c(ncol(a), ncol(b)),
+data.frame(scenario = c("combinato", "laboratorio"), cellule = c(ncol(a), ncol(b)),
            cluster = c(nlevels(a$cluster), nlevels(b$cluster)))
 c(HVG_in_comune = length(intersect(top.HVG, hvg.alt)))
 
 comuni <- intersect(colnames(a), colnames(b))
 ari <- bluster::pairwiseRand(a[, comuni]$cluster, b[, comuni]$cluster, mode = "index")
 ari   # Adjusted Rand Index: 1 = stessa partizione delle cellule in comune
-table(principale = a[, comuni]$cluster, combinato = b[, comuni]$cluster)
+table(combinato = a[, comuni]$cluster, laboratorio = b[, comuni]$cluster)
 ```
 
 ## Dove finiscono le cellule recuperate?
 
 ```{r, fig.width=10, fig.height=5}
-table(cluster = b$cluster, recuperata = b$recuperata)
+table(cluster = a$cluster, recuperata = a$recuperata)
 aggregate(cbind(UMI = sum, geni = detected, mito = subsets_Mito_percent) ~ cluster + recuperata,
-          data = as.data.frame(colData(b)), FUN = median)
-plotDots(a, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Principale")
-plotDots(b, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Combinato")
+          data = as.data.frame(colData(a)), FUN = median)
+plotDots(a, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Combinato (principale)")
+plotDots(b, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Laboratorio")
 ```
 
-Il filtro combinato recupera `r sum(b$recuperata)` cellule; l'Adjusted Rand Index sulle cellule in comune è `r round(ari, 2)`.
-Il filtro combinato recupera soprattutto cardiomiociti, senza far comparire nuove popolazioni tra quelle riconoscibili con i marker controllati. Manteniamo il filtro principale, segnalando che può sottostimare i cardiomiociti.
+Il filtro combinato mantiene `r sum(a$recuperata)` cellule con molti mitocondriali che il filtro del laboratorio eliminerebbe; l'Adjusted Rand Index sulle cellule in comune è `r round(ari, 2)`.
+
+**Conclusione.** Le cellule recuperate comprendono cardiomiociti con migliaia di geni rilevati; non emergono nuove popolazioni tra quelle riconoscibili con i marker controllati. Adottiamo il filtro combinato per non sottostimare i cardiomiociti, rilevanti per le domande sulla comunicazione. Alcune cellule recuperate non hanno marker chiari: andranno rivalutate dopo il clustering finale.
+
+# Dichiarazione sull'uso dell'IA
+
+Abbiamo usato Claude (Anthropic) per preparare e rivedere il codice R e le bozze dei commenti. *[Aggiungere quali controlli avete fatto.]*
+
+
+
 ##########################################################################################################################################
 
 
