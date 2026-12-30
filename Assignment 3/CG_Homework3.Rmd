@@ -94,9 +94,548 @@ Report:
 
 Verify that the gene and cell identifiers are correctly represented and aligned.
 
-```{r data-exploration}
+###############################################################################################
 
+# Part 1 - Dataset e contesto biologico
+
+Fonte: 10x Genomics, *10k Heart Cells from an E18 mouse (v3 chemistry)*, Cell Ranger 3.0.0: <https://www.10xgenomics.com/datasets/10-k-heart-cells-from-an-e-18-mouse-v-3-chemistry-3-standard-3-0-0>. Organismo: topo; tessuto: cuore embrionale (E18); tecnologia: scRNA-seq a droplet con UMI (Chromium 3' v3). I metadati per cellula sono solo `Sample` e `Barcode`; non ci sono annotazioni dei tipi cellulari.
+
+## Domande biologiche
+
+1. Quali popolazioni cellulari compongono il cuore di topo allo stadio E18?
+2. Quali geni caratterizzano ciascuna popolazione?
+3. Quali segnali potrebbero scambiarsi fibroblasti, cellule endoteliali, cardiomiociti e cellule immunitarie?
+
+**Perché questo dataset?** Il cuore contiene più popolazioni con interazioni note durante lo sviluppo, ha una dimensione adatta (7.713 cellule secondo Cell Ranger) ed è disponibile la matrice non filtrata.
+
+**Preprocessing precedente.** Cell Ranger ha eseguito allineamento, conteggio degli UMI e identificazione delle cellule. Partendo dalla matrice raw possiamo ripetere l'identificazione delle cellule, non l'allineamento.
+
+**I dati sono adatti?** Sì per descrivere le popolazioni e formulare ipotesi di comunicazione, con dei limiti: nessuna replica biologica, nessuna condizione da confrontare, nessuna informazione spaziale.
+
+# A. Dataset and data structure 
+
+We use single-cell RNA-seq data from E18 mouse heart, supplied by 10x Genomics as HDF5 files.
+
+```{r}
+library(SingleCellExperiment)
+library(DropletUtils)
+library(HDF5Array)
+library(Matrix)
+
+options(timeout = 1200)
+dir.create("data", showWarnings = FALSE)
+get10x <- function(name) {
+  dest <- file.path("data", name)
+  if (!file.exists(dest))
+    download.file(paste0("https://cf.10xgenomics.com/samples/cell-exp/3.0.0/heart_10k_v3/", name),
+                  dest, mode = "wb")
+  dest
+}
+f.raw  <- get10x("heart_10k_v3_raw_feature_bc_matrix.h5")
+f.filt <- get10x("heart_10k_v3_filtered_feature_bc_matrix.h5")
+
+sce <- read10xCounts(f.raw, col.names = TRUE)
+counts(sce) <- as(counts(sce), "dgCMatrix")
+# simboli dei geni come nomi di riga (servono per mt-, Hb e i marker)
+rownames(sce) <- scuttle::uniquifyFeatureNames(rowData(sce)$ID, rowData(sce)$Symbol)
+sce
+dim(sce)
+assayNames(sce)
+class(counts(sce))
 ```
+
+A SingleCellExperiment object keeps gene annotations, cell metadata and expression matrices synchronized. A sparse matrix avoids storing most zero entries explicitly; HDF5 is a file format for on-disk storage, not the class of this object. Do not convert the entire count matrix into a dense matrix.
+
+```{r}
+head(colData(sce))
+head(rowData(sce))
+identical(rownames(colData(sce)), colnames(counts(sce)))  # cellule
+identical(rownames(counts(sce)), rownames(sce))           # geni
+metadata(sce)$lab <- "homework3_cuore_E18"
+metadata(sce)
+```
+
+The `counts` assay contains raw counts (interpreted as UMI counts in this lab). Estimate the percentage of zeros using the number of non-zero entries, without making a dense matrix.
+
+```{r}
+100 * (1 - Matrix::nnzero(counts(sce)) / prod(dim(sce)))
+```
+
+# B. Cell identification and ambient RNA
+
+Ambient RNA is extracellular RNA released during sample preparation. It can be captured in both empty and cell-containing droplets. Total counts alone cannot always distinguish these situations.
+
+```{r}
+library(DropletUtils)
+bcrank <- barcodeRanks(counts(sce))
+uniq <- !duplicated(bcrank$rank) & bcrank$total > 0
+plot(bcrank$rank[uniq], bcrank$total[uniq], log="xy",
+     xlab="Rank", ylab="Total UMI count")
+abline(h=metadata(bcrank)$inflection, col="darkgreen", lty=2)
+abline(h=metadata(bcrank)$knee, col="dodgerblue", lty=2)
+legend("bottomleft", legend=c("Inflection", "Knee"),
+       col=c("darkgreen", "dodgerblue"), lty=2)
+metadata(bcrank)
+summary(colSums(counts(sce)))
+```
+
+La curva barcode-rank mostra barcode con molti UMI, una discesa ripida e una lunga coda a basso contenuto, attribuibile a droplet vuote. La classificazione finale è affidata a `emptyDrops`.
+
+### Identificazione delle droplet vuote
+
+`emptyDrops()` stima il profilo dell'RNA ambientale dai barcode con al più 100 UMI e verifica, per gli altri, se la composizione è compatibile con quel profilo (modello Dirichlet-multinomiale, p-value Monte Carlo, correzione di Benjamini-Hochberg). La nostra matrice è **non filtrata**, quindi il metodo si può applicare.
+
+```{r}
+totals <- colSums(counts(sce))
+detected <- colSums(counts(sce) > 0)
+summary(totals)
+sum(totals <= 100)
+
+set.seed(100)
+e.out <- emptyDrops(counts(sce), lower = 100)
+alpha <- 0.001
+is.cell <- which(e.out$FDR <= alpha)
+
+# controllo su niters: il caso da controllare e' Sig = FALSE con Limited = TRUE
+table(Sig = e.out$FDR <= alpha, Limited = e.out$Limited, useNA = "ifany")
+c(totali = ncol(sce), cellule = length(is.cell))
+n.limited <- sum(e.out$FDR > alpha & e.out$Limited, na.rm = TRUE)
+```
+
+H0: il profilo del barcode è compatibile con l'RNA ambientale; H1: non lo è. `emptyDrops` identifica **`r length(is.cell)` cellule** (FDR <= 0,001). I barcode non significativi ma `Limited` sono `r n.limited` (se maggiori di zero va aumentato `niters`).
+
+```{r}
+is.c <- seq_len(ncol(sce)) %in% is.cell
+plot(bcrank$rank[uniq], bcrank$total[uniq], log = "xy", pch = 16, cex = 0.4,
+     col = ifelse(is.c[uniq], "red", "grey"), xlab = "Rank", ylab = "Total UMI count")
+legend("bottomleft", legend = c("cellule (emptyDrops)", "altri barcode"),
+       col = c("red", "grey"), pch = 16)
+```
+
+Confronto facoltativo con le cellule di Cell Ranger:
+
+```{r}
+cr <- colnames(read10xCounts(f.filt, col.names = TRUE))
+ed <- colnames(sce)[is.cell]
+groups <- list(comuni = intersect(cr, ed), solo_emptyDrops = setdiff(ed, cr),
+               solo_CellRanger = setdiff(cr, ed))
+lengths(groups)
+boxplot(lapply(groups, function(g) totals[g]), log = "y", ylab = "UMI totali")
+```
+
+### Distribuzioni prima e dopo `emptyDrops`
+
+```{r, fig.width=10, fig.height=8}
+par(mfrow = c(2, 2))
+hist(log10(totals[totals > 0]), breaks = 80, xlim = c(0, 5.5), main = "Prima: UMI per barcode", xlab = "log10(UMI)")
+hist(log10(detected[detected > 0]), breaks = 80, xlim = c(0, 4.5), main = "Prima: geni per barcode", xlab = "log10(geni)")
+hist(log10(totals[is.cell]), breaks = 50, xlim = c(0, 5.5), main = "Dopo: UMI per cellula", xlab = "log10(UMI)")
+hist(log10(detected[is.cell]), breaks = 50, xlim = c(0, 4.5), main = "Dopo: geni per cellula", xlab = "log10(geni)")
+par(mfrow = c(1, 1))
+
+sce <- sce[, is.cell]
+rm(e.out, bcrank, uniq, is.c); invisible(gc())
+dim(sce)
+100 * (1 - nnzero(counts(sce)) / prod(dim(sce)))   # % di zeri nelle cellule
+```
+
+# C. Cell quality: mitochondrial RNA 
+
+A damaged cell may lose cytoplasmic RNA while mitochondrial RNA is relatively preserved. The mitochondrial fraction can increase without an increase in mitochondrial transcript counts. We use mouse gene names beginning with `mt-`, checking that they are actually present. 
+
+```{r}
+library(scuttle)
+library(scater)
+is.mito <- grep("^mt-", rownames(sce), ignore.case=TRUE)
+length(is.mito)
+head(rownames(sce)[is.mito])
+stopifnot(length(is.mito) > 0)
+per.cell <- perCellQCMetrics(sce, subsets=list(Mito=is.mito))
+summary(per.cell$sum)
+summary(per.cell$detected)
+summary(per.cell$subsets_Mito_percent)
+```
+
+`isOutlier` uses a robust threshold: median + 3 scaled MADs for upper outliers. R's `mad()` includes the scaling constant 1.4826. A QC flag is not proof of damage.
+
+```{r}
+mito <- per.cell$subsets_Mito_percent
+threshold <- median(mito) + 3*mad(mito)
+threshold
+high.mito <- isOutlier(mito, type="higher", nmads=3)
+table(high.mito)
+hist(mito, breaks=40, xlab="Mitochondrial UMI (%)", main="Mitochondrial fraction")
+abline(v=threshold, col="red", lwd=2)
+plot(per.cell$sum, per.cell$detected, log="x",
+     col=ifelse(high.mito,"orange","steelblue"),
+     xlab="Total counts", ylab="Detected genes")
+colData(sce) <- cbind(colData(sce), per.cell)
+sce$high.mito <- high.mito
+```
+
+Guardiamo anche le distribuzioni di UMI e geni e controlliamo che cosa stiamo per scartare.
+
+```{r, fig.width=10, fig.height=4}
+par(mfrow = c(1, 2))
+hist(log10(per.cell$sum), breaks = 50, main = "UMI totali", xlab = "log10(UMI)")
+hist(log10(per.cell$detected), breaks = 50, main = "Geni rilevati", xlab = "log10(geni)")
+par(mfrow = c(1, 1))
+
+# marker dei cardiomiociti ed emoglobine, per cellule tenute (FALSE) e scartate (TRUE)
+cm <- intersect(c("Tnnt2", "Myh6", "Actc1", "Myl7", "Myl2"), rownames(sce))
+hb <- grep("^Hb[ab]-", rownames(sce), value = TRUE)
+cm.frac <- colSums(counts(sce)[cm, , drop = FALSE]) / per.cell$sum
+hb.frac <- colSums(counts(sce)[hb, , drop = FALSE]) / per.cell$sum
+tapply(cm.frac, high.mito, median)
+tapply(hb.frac > 0.1, high.mito, sum)
+```
+
+Discuss the flags before filtering. For this guided lab we apply the upper-outlier rule consistently; in a real study we would also consider batch and cell-type information. Other QC metrics are inspected but no additional automatic thresholds are imposed.
+
+```{r}
+n.before.qc <- ncol(sce)
+
+set.seed(1001)
+sce.explore <- logNormCounts(sce)    # copia: sce non cambia
+sce.explore <- runPCA(sce.explore)
+sce.explore <- runTSNE(sce.explore, dimred = "PCA")
+plotTSNE(sce.explore, colour_by = "subsets_Mito_percent")
+plotTSNE(sce.explore, colour_by = "high.mito")
+sce.explore$hb_frac <- hb.frac
+plotTSNE(sce.explore, colour_by = "hb_frac")
+
+library(scran)
+set.seed(1001)
+sce.explore$gruppo <- clusterCells(sce.explore, use.dimred = "PCA")
+plotTSNE(sce.explore, colour_by = "gruppo", text_by = "gruppo")
+table(gruppo = sce.explore$gruppo, high.mito)
+aggregate(cbind(UMI = sum, geni = detected, mito = subsets_Mito_percent) ~ gruppo + high.mito,
+          data = as.data.frame(colData(sce.explore)), FUN = median)
+markers.qc <- intersect(c("Tnnt2", "Actc1", "Myl7", "Pecam1", "Cdh5", "Col1a1",
+                          "Tcf21", "Lyz2", "C1qa"), rownames(sce))
+plotDots(sce.explore, features = markers.qc, group = "gruppo")
+
+# gruppo povero di geni (14 in questa esecuzione): etichettato, non rimosso
+sce$sospetto <- sce.explore$gruppo == "14"
+sospetti <- c(n = sum(sce$sospetto), geni = median(sce$detected[sce$sospetto]))
+sospetti
+```
+
+Questi t-SNE sono **esplorativi** (normalizzazione per library size) e usati solo per il controllo di qualità. Il gruppo etichettato `sospetto` (`r sospetti["n"]` cellule, mediana di `r sospetti["geni"]` geni) non mostra marker forti tra quelli controllati: non introduciamo una soglia scelta a posteriori e lo rivalutiamo dopo il clustering. Il numero del gruppo va ricontrollato se cambiano dati, semi o pacchetti.
+
+```{r}
+sce.pre <- sce          # copia prima del filtro, per l'analisi di sensibilita'
+sce <- sce[, !high.mito]
+n.qc <- sum(high.mito)
+dim(sce)
+```
+
+### Risposte
+
+**Metriche informative e soglie.** Usiamo la frazione mitocondriale, con soglia adattiva (mediana + 3 MAD), come nel laboratorio. UMI e geni rilevati sono ispezionati ma non usati per filtrare, perché gli eritrociti hanno naturalmente pochi geni. Sono rimosse **`r n.before.qc - ncol(sce)` cellule** e ne restano `r ncol(sce)`.
+
+**Si possono perdere cellule interessanti?** Sì: i cardiomiociti sono ricchi di mitocondri. Il confronto dei marker qui sopra aiuta a valutarlo. Il limite opposto è che possono restare cellule con pochissimo RNA.
+
+# D. Doublet detection 
+
+Two cells can share one barcode. An artificial doublet can be simulated by combining two observed count profiles. `computeDoubletDensity` compares the local density of simulated doublets with that of observed profiles in a reduced-dimensional space. The score is a relative density, not simply a fraction of neighbours. The function performs its own internal preparation; we do not need to run the final PCA or t-SNE here.
+
+Before detecting doublets, note that `computeDoubletDensity()` performs its own preliminary library-size normalization and log transformation before PCA. This is important because differences in sequencing depth and library size can affect distances between cells and potentially influence doublet detection. 
+Final normalization will be performed later using scran.
+
+```{r}
+library(scDblFinder)
+set.seed(1001)
+scores <- computeDoubletDensity(sce)
+sce$DoubletScore <- scores
+dbl.calls <- doubletThresholding(data.frame(score=scores),
+     method = "griffiths", p = 0.01, returnType = "call")
+summary(dbl.calls)
+sce$doublets <- factor(dbl.calls)
+boxplot(scores + 0.01 ~ sce$doublets, log = "y", ylab = "Doublet density score + 0.01")
+boxplot(sce$sum ~ sce$doublets, log = "y", ylab = "UMI totali")
+```
+
+```{r}
+n.dbl <- sum(dbl.calls == "doublet")
+perc.dbl <- round(100 * n.dbl / ncol(sce), 1)
+sce <- sce[, dbl.calls == "singlet"]
+dim(sce)
+```
+
+```{r}
+prima   <- c(length(totals), length(is.cell), length(is.cell) - n.qc)
+rimossi <- c(length(totals) - length(is.cell), n.qc, n.dbl)
+data.frame(passo = c("emptyDrops", "Filtro mitocondriale", "Doublet"),
+           prima = prima, rimossi = rimossi, rimasti = prima - rimossi)
+```
+
+### Risposte
+
+Sono segnalati `r n.dbl` doublet (`r perc.dbl`%). Usiamo `p = 0.01` perché con la soglia predefinita veniva segnalato il 14% circa delle cellule, molto più del 6% circa atteso; la scelta si basa sul tasso atteso e non garantisce le singole classificazioni. Li rimuoviamo perché profili misti possono creare cluster intermedi e falsi segnali di co-espressione. Un punteggio alto **non prova** che si tratti di un doublet: anche cellule in transizione possono averlo, mentre i doublet omotipici sono difficili da individuare.
+
+**Effetto sulle analisi successive.** Filtri permissivi lasciano cluster di cellule danneggiate o miste; filtri severi possono eliminare popolazioni vere. Entrambi cambiano size factor, HVG e cluster.
+
+# E. Normalization with scran 
+
+### Normalization: Why Do We Need It?
+
+In single-cell RNA-seq, the expression of each gene in each cell is quantified by counting distinct UMIs.
+
+UMIs reduce PCR amplification bias because multiple sequencing reads originating from the same captured RNA molecule can be identified and counted as a single molecule.
+
+However, UMI counts are still affected by other technical and biological factors:
+
+- **RNA capture efficiency:** some cells may capture a larger fraction of their original RNA molecules than others.
+- **Sequencing depth and detection efficiency:** some libraries may contain more detected molecules than others.
+- **Total cellular RNA content:** different cells may genuinely contain different amounts of RNA.
+
+As a consequence, two biologically similar cells may have different total UMI counts, even when their underlying gene expression profiles are similar.
+
+Normalization aims to account for these differences in the overall scale of expression measurements, making cells more comparable.
+
+### What is a size factor?
+
+A size factor is a cell-specific scaling factor that describes the relative scale of the expected observed counts.
+
+We can represent the expected count for gene *i* in cell *j* as:
+
+E(Xᵢⱼ) = θⱼ × μᵢⱼ
+
+where:
+
+- Xᵢⱼ is the observed UMI count.
+- μᵢⱼ represents the underlying gene expression on a common reference scale.
+- θⱼ is the cell-specific size factor.
+
+A cell with a size factor of 2 is expected to have approximately twice as many observed counts as a reference cell with a size factor of 1, assuming comparable underlying gene expression.
+
+To normalize the counts, we divide each observed count by the corresponding cell-specific size factor:
+
+Normalized count = Observed count / Size factor
+
+For example, if two biologically similar cells have 20 and 40 observed UMIs for the same gene, and their estimated size factors are 0.5 and 1, respectively, their normalized counts will be identical:
+
+20 / 0.5 = 40
+
+40 / 1 = 40
+
+**Normalization does not remove biological differences between cells. It attempts to correct unwanted sistematic differences in the scale of the measurements.**
+
+### Why not simply use total UMI counts?
+
+A simple approach would be to divide the counts in each cell by its total number of UMIs (library-size normalization).
+
+However, total UMI counts may also be affected by genuine biological differences, such as differences in cell size or total RNA content.
+
+Moreover, methods such as TMM and RLE, which we have already studied in bulk RNA-seq, can be problematic when applied directly to highly sparse single-cell data.
+
+We will therefore use the **scran** approach, which was specifically developed to address the challenges of normalization in sparse single-cell data.
+
+
+```{r}
+library(scran)
+set.seed(1001)
+cl <- quickCluster(sce)
+table(cl)
+sce <- computeSumFactors(sce, clusters=cl)
+summary(sizeFactors(sce))
+stopifnot(all(is.finite(sizeFactors(sce))), all(sizeFactors(sce)>0))
+```
+
+The factors are stored in the object sce. `logNormCounts` divides counts by centered size factors and applies log2(x+1), saving the result separately.
+
+```{r}
+sce <- logNormCounts(sce)
+assayNames(sce)
+counts(sce)[1:5,1:5]
+logcounts(sce)[1:5,1:5]
+```
+
+Compare the deconvolution factors with simple library-size factors. Both are relative factors on a common scale; disagreement is a diagnostic, not proof that either estimate is wrong.
+
+```{r}
+plot(librarySizeFactors(sce), sizeFactors(sce),
+     xlab="Library size factors", ylab="Deconvolution size factors",
+     log="xy", col=as.integer(factor(cl)))
+abline(a=0,b=1,col="red")
+
+ratio <- sizeFactors(sce) / librarySizeFactors(sce)
+boxplot(ratio ~ cl, log = "y", xlab = "quickCluster", ylab = "scran / library size")
+abline(h = 1, col = "red", lty = 2)
+
+# cellule con size factor molto piu' piccolo di quello da library size
+low <- ratio < 0.1
+sum(low)
+hb.now <- colSums(counts(sce)[hb, , drop = FALSE]) / sce$sum
+tapply(hb.now, low, median)
+```
+
+
+
+
+### Risposte
+
+**Perché normalizzare con gli UMI?** Le cellule differiscono per efficienza di cattura, profondità e contenuto di RNA. I *conteggi grezzi* sono gli UMI osservati, i *normalizzati* sono divisi per il size factor, i *log-normalizzati* sono log2(normalizzato + 1).
+
+**Perché pooling e deconvoluzione?** Gli zeri rendono instabili i rapporti calcolati sulla singola cellula. Sommando cellule simili in pool gli zeri diminuiscono; risolvendo il sistema lineare dei pool sovrapposti si ricavano i size factor individuali.
+
+**I size factor sono ragionevoli?** Sono positivi e in gran parte coerenti con la library size. `r sum(low)` cellule se ne discostano molto; la loro frazione mediana di emoglobina è `r if (any(low)) round(100 * median(hb.now[low])) else 0`%. Se è alta si tratta di cellule eritroidi, con un forte sbilanciamento di composizione: la loro normalizzazione va interpretata con cautela.
+
+# F. Gene filtering and highly variable genes 
+
+Gene filtering is optional, task-specific steps to simplify subsequent analyses. We remove only genes never detected in the retained cells, then select highly variable genes (HVGs) for future PCA and clustering. Rarely detected genes may be biologically informative.
+
+```{r}
+# Number of zeros per cell/gene, without constructing a dense logical matrix
+summary(1-colMeans(counts(sce)!=0))
+summary(1-rowMeans(counts(sce)!=0))
+allzero <- rowSums(counts(sce)!=0)==0
+table(allzero)
+sce <- sce[!allzero, ]
+dim(sce)
+```
+
+Variance alone is not a sufficient criterion: expected background variability depends on mean expression. `modelGeneVar` fits a mean-variance trend on log-normalized values and subtracts the fitted variance from observed variance. 
+
+```{r}
+set.seed(1001)
+dec <- modelGeneVar(sce)
+head(dec)
+plot(dec$mean, dec$total, pch=16, cex=0.5,
+     xlab="Mean of log-expression", ylab="Variance of log-expression")
+curfit <- metadata(dec)
+curve(curfit$trend(x), col="dodgerblue", add=TRUE, lwd=2)
+head(dec[order(dec$bio, decreasing = TRUE), c("mean", "total", "tech", "bio")], 10)
+sum(dec$FDR < 0.05, na.rm = TRUE)
+```
+
+## Scelta del numero di HVG: 1000 o 2000?
+
+Il laboratorio ne usa 1000. Gli insiemi sono annidati, quindi ci chiediamo che cosa aggiungono i geni dal 1001 al 2000, se includono marker utili e se cambia la struttura principale dei dati.
+
+```{r}
+hvg1000 <- getTopHVGs(dec, n = 1000)
+hvg2000 <- getTopHVGs(dec, n = 2000)
+
+# 1. quanta variabilita' biologica hanno i primi 1000 e i successivi 1000?
+summary(dec[hvg1000, "bio"])
+summary(dec[setdiff(hvg2000, hvg1000), "bio"])
+
+# 2. marker di popolazioni attese nel cuore
+markers <- c("Tnnt2", "Nppa", "Myl2", "Col1a1", "Tcf21", "Pecam1", "Cdh5",
+             "Wt1", "Acta2", "Lyz2", "C1qa", "Hbb-bs")
+markers <- intersect(markers, rownames(sce))
+data.frame(gene = markers, in_1000 = markers %in% hvg1000, in_2000 = markers %in% hvg2000)
+```
+
+```{r, fig.width=10, fig.height=4.5}
+# 3. la struttura principale cambia? (PCA di controllo)
+set.seed(1001)
+sce <- runPCA(sce, subset_row = hvg1000, ncomponents = 20, name = "PCA1000")
+sce <- runPCA(sce, subset_row = hvg2000, ncomponents = 20, name = "PCA2000")
+
+hb.final <- colSums(counts(sce)[intersect(hb, rownames(sce)), , drop = FALSE]) / colSums(counts(sce))
+col.hb <- ifelse(hb.final > 0.5, "red", "grey50")
+par(mfrow = c(1, 2))
+for (nm in c("PCA1000", "PCA2000")) {
+  x <- reducedDim(sce, nm)
+  plot(x[, 1], x[, 2], pch = 16, cex = 0.4, col = col.hb, main = nm, xlab = "PC1", ylab = "PC2")
+}
+par(mfrow = c(1, 1))
+
+# correlazione (in valore assoluto) fra le prime 5 componenti dei due insiemi
+round(diag(abs(cor(reducedDim(sce, "PCA1000")[, 1:5], reducedDim(sce, "PCA2000")[, 1:5]))), 2)
+reducedDim(sce, "PCA1000") <- NULL
+reducedDim(sce, "PCA2000") <- NULL
+```
+
+Scegliamo **2000 HVG**. I geni dal 1001 al 2000 hanno una componente biologica molto più bassa (mediana `r round(median(dec[setdiff(hvg2000, hvg1000), "bio"]), 2)` contro `r round(median(dec[hvg1000, "bio"]), 2)`). Passando a 2000 si aggiungono questi marker controllati: `r paste(markers[markers %in% setdiff(hvg2000, hvg1000)], collapse = ", ")`. Le prime componenti principali sono molto simili, quindi la struttura principale dipende poco dalla scelta. I punti rossi nelle PCA sono cellule con oltre il 50% di emoglobina.
+
+```{r}
+top.HVG <- hvg2000
+metadata(sce)$HVG <- top.HVG
+c(geni = nrow(sce), cellule = ncol(sce), HVG = length(top.HVG))
+```
+
+The selected genes are stored as a list; the other retained genes remain in the object. Save the preprocessed object for the next lab. 
+
+```{r}
+save(sce, top.HVG, file="sce_preprocessed.RData")
+```
+
+
+
+### Risposte
+
+**Perché gli HVG?** Concentrano PCA e clustering sui geni la cui variabilità supera quella tecnica stimata dal trend media-varianza, riducendo rumore e costo. Un numero diverso può cambiare i risultati, soprattutto per popolazioni rare o simili: lo verificheremo nelle parti successive.
+
+# Analisi di sensibilità: il filtro mitocondriale
+
+Un'alta frazione mitocondriale può indicare un danno cellulare, ma anche una caratteristica biologica (per esempio nei cardiomiociti). Confrontiamo quindi:
+
+- **principale:** si rimuovono tutte le cellule con mitocondriali sopra la soglia (mediana + 3 MAD);
+- **combinato:** si rimuovono solo quelle che hanno anche un numero di geni inferiore alla mediana delle cellule sotto soglia.
+
+La soglia sui geni è una scelta nostra, non una regola standard. Tutti gli altri passaggi, semi e parametri sono uguali. Il clustering qui è **preliminare** e serve solo al confronto.
+
+```{r}
+soglia.geni <- median(sce.pre$detected[!sce.pre$high.mito])
+danneggiata <- sce.pre$high.mito & sce.pre$detected < soglia.geni
+soglia.geni
+table(high.mito = sce.pre$high.mito, danneggiata)
+table(gruppo = sce.explore$gruppo, danneggiata)
+
+# stessi passaggi dell'analisi principale
+x <- sce.pre[, !danneggiata]
+set.seed(1001)
+s.alt <- computeDoubletDensity(x)
+calls.alt <- doubletThresholding(data.frame(score = s.alt), method = "griffiths",
+                                 p = 0.01, returnType = "call")
+x <- x[, calls.alt == "singlet"]
+set.seed(1001)
+x <- computeSumFactors(x, clusters = quickCluster(x))
+x <- logNormCounts(x)
+x <- x[rowSums(counts(x) != 0) > 0, ]
+set.seed(1001)
+hvg.alt <- getTopHVGs(modelGeneVar(x), n = 2000)
+
+set.seed(1001)
+a <- runPCA(sce, subset_row = top.HVG, ncomponents = 20)
+a$cluster <- clusterCells(a, use.dimred = "PCA")
+set.seed(1001)
+b <- runPCA(x, subset_row = hvg.alt, ncomponents = 20)
+b$cluster <- clusterCells(b, use.dimred = "PCA")
+b$recuperata <- b$high.mito
+```
+
+## Quanto cambiano i risultati?
+
+```{r}
+data.frame(scenario = c("principale", "combinato"), cellule = c(ncol(a), ncol(b)),
+           cluster = c(nlevels(a$cluster), nlevels(b$cluster)))
+c(HVG_in_comune = length(intersect(top.HVG, hvg.alt)))
+
+comuni <- intersect(colnames(a), colnames(b))
+ari <- bluster::pairwiseRand(a[, comuni]$cluster, b[, comuni]$cluster, mode = "index")
+ari   # Adjusted Rand Index: 1 = stessa partizione delle cellule in comune
+table(principale = a[, comuni]$cluster, combinato = b[, comuni]$cluster)
+```
+
+## Dove finiscono le cellule recuperate?
+
+```{r, fig.width=10, fig.height=5}
+table(cluster = b$cluster, recuperata = b$recuperata)
+aggregate(cbind(UMI = sum, geni = detected, mito = subsets_Mito_percent) ~ cluster + recuperata,
+          data = as.data.frame(colData(b)), FUN = median)
+plotDots(a, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Principale")
+plotDots(b, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Combinato")
+```
+
+Il filtro combinato recupera `r sum(b$recuperata)` cellule; l'Adjusted Rand Index sulle cellule in comune è `r round(ari, 2)`.
+
+##########################################################################################################################################
+
 
 
 ### 2.2 Cell identification and quality control
