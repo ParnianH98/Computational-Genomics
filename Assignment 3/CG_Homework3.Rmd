@@ -633,7 +633,7 @@ plotDots(b, features = markers.qc, group = "cluster") + ggplot2::ggtitle("Combin
 ```
 
 Il filtro combinato recupera `r sum(b$recuperata)` cellule; l'Adjusted Rand Index sulle cellule in comune è `r round(ari, 2)`.
-
+Il filtro combinato recupera soprattutto cardiomiociti, senza far comparire nuove popolazioni tra quelle riconoscibili con i marker controllati. Manteniamo il filtro principale, segnalando che può sottostimare i cardiomiociti.
 ##########################################################################################################################################
 
 
