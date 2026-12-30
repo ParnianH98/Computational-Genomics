@@ -747,6 +747,7 @@ sce <- runPCA(sce,
 
 plotPCA(sce)
 ```
+The first two principal components explain approximately 14% and 9% of the total variance, respectively, accounting for approximately 23% of the total variability among the selected HVGs. The PCA plot reveals several transcriptionally distinct regions, including a clearly separated group along PC1, likely corresponding to the erythroid population identified during preprocessing. However, the first two components capture only part of the total variability, and visually separated groups do not necessarily correspond to distinct cell types.
 
 #### Explained variance
 
@@ -781,10 +782,11 @@ pca_results <- data.frame(
 
 print(pca_results)
 ```
+The scree plot shows a marked decrease in explained variance within the first five to six principal components, followed by a progressively flatter trend. The first 10, 20, 30 and 50 components explain 42.74%, 47.21%, 49.38% and 52.65% of the total variance, respectively.
 
-The selection is based on the elbow of the scree plot, the cumulative explained variance and the sensitivity analysis presented in Section 4.2. Retaining too few components may discard biologically relevant information, whereas retaining too many may introduce noise into downstream analyses.
+Increasing the number of components from 30 to 50 provides only an additional 3.27 percentage points of explained variance. Therefore, we provisionally retain 30 principal components as a compromise between dimensionality reduction and information retention.
 
-TODO: Discuss the explained variance results and justify the selected number of principal components.
+However, components explaining smaller amounts of variance may still capture biologically relevant differences, particularly for rare cell populations. The robustness of this choice will be investigated in Section 4.2 by comparing UMAP representations obtained using different numbers of principal components.
 
 #### Retained principal components
 
@@ -844,6 +846,13 @@ plotReducedDim(sce, "TSNE10")
 plotReducedDim(sce, "TSNE")
 plotReducedDim(sce, "TSNE50")
 ```
+The effect of perplexity was investigated by comparing values of 10, 30 and 50 while keeping the input representation and random seed fixed.
+
+With a perplexity of 10, the embedding appears more fragmented, highlighting smaller local structures. Increasing perplexity to 30 and 50 produces more coherent visual groups, with broadly similar structures observed between these two configurations.
+
+We retain a perplexity of 30 as the reference configuration, as it provides a reasonable visual compromise between local detail and fragmentation.
+
+However, visual separation does not necessarily indicate distinct cell types, and distances between separated groups should not be directly interpreted as biological distances.
 
 #### UMAP
 
@@ -890,6 +899,11 @@ plotReducedDim(sce, "UMAP3")
 plotReducedDim(sce, "UMAP")
 plotReducedDim(sce, "UMAP30")
 ```
+The effect of the number of neighbours was investigated by comparing values of 3, 15 and 30 while keeping the input representation, minimum distance and random seed fixed.
+
+With 3 neighbours, the UMAP embedding appears more fragmented, with numerous small groups and isolated points. Increasing the number of neighbours to 15 produces more coherent structures while retaining local details. With 30 neighbours, some structures become more compact and connected, reflecting the greater emphasis on broader neighbourhood relationships.
+
+We retain 15 neighbours as the reference configuration, as it provides a reasonable visual compromise between local detail and overall structure. However, this choice is based on qualitative visual inspection and does not establish the biological identity of the observed groups.
 
 #### Sensitivity analysis: effect of minimum distance
 
@@ -918,6 +932,13 @@ plotReducedDim(sce, "UMAP_dist001")
 plotReducedDim(sce, "UMAP")
 plotReducedDim(sce, "UMAP_dist05")
 ```
+The effect of the minimum distance parameter was investigated by comparing values of 0.01, 0.1 and 0.5 while keeping the number of neighbours, input representation and random seed fixed.
+
+With a minimum distance of 0.01, cells form more compact and densely packed groups. Increasing the minimum distance to 0.5 produces more dispersed structures, while 0.1 provides an intermediate representation.
+
+Although the spatial arrangement and compactness of the groups change, similar broad structural patterns remain visible across the three configurations.
+
+We retain a minimum distance of 0.1 as the reference configuration, as it provides a reasonable visual compromise between group compactness and internal structure. These differences concern the embedding and do not necessarily reflect changes in the underlying biological populations.
 
 #### Sensitivity analysis: effect of the number of principal components
 
@@ -952,6 +973,15 @@ plotReducedDim(sce, "UMAP_PC20")
 plotReducedDim(sce, "UMAP_PC30")
 plotReducedDim(sce, "UMAP_PC50")
 ```
+The sensitivity of UMAP to the number of retained principal components was investigated by comparing embeddings based on 10, 20, 30 and 50 PCs, while keeping the UMAP parameters and random seed fixed.
+
+Although the spatial arrangement and apparent connectivity of the groups vary across configurations, several broad structural patterns remain visible.
+
+The first 30 principal components explain 49.38% of the total variance, whereas increasing the number to 50 raises the cumulative explained variance to 52.65%, corresponding to an additional 3.27 percentage points.
+
+Based on the explained variance analysis and the qualitative comparison of the UMAP embeddings, we retain 30 principal components as a reasonable compromise between information retention and dimensionality reduction.
+
+However, visual similarity alone does not demonstrate clustering stability or biological equivalence across configurations.
 
 #### Comparison of input representations: PCA vs HVGs
 
@@ -975,34 +1005,45 @@ sce <- runUMAP(sce,
 plotReducedDim(sce, "UMAP")
 plotReducedDim(sce, "UMAP_HVG")
 ```
+To evaluate the influence of the input representation, UMAP was applied both to the 30 retained principal components and directly to the log-normalized expression values of the 2,000 selected HVGs, keeping all other parameters fixed.
+
+Both embeddings display several separated groups and larger connected structures, although their spatial arrangement, shape and apparent connectivity differ.
+
+We retain the PCA-based representation as our reference configuration because it substantially reduces input dimensionality, may attenuate noise and redundancy, and preserves several broad structural patterns observed in the direct HVG representation.
+
+However, visual similarities do not necessarily imply that the same cells form the corresponding groups. The effect of the input representation on clustering will be further investigated in Part 5.
 
 #### Discussion
 
 **Why is PCA often performed before t-SNE and UMAP?**
 
-PCA reduces the dimensionality of single-cell expression data, improving computational efficiency and potentially reducing the contribution of technical noise while retaining the main sources of transcriptional variability.
+PCA reduces the dimensionality of single-cell expression data, improving computational efficiency and potentially reducing the contribution of technical noise and redundancy while retaining the main sources of transcriptional variability. In our analysis, 30 principal components retain 49.38% of the total variance of the 2,000 selected HVGs.
 
 **How do the selected parameters affect the resulting representations?**
 
-Perplexity and n_neighbors control the scale of cellular relationships considered by t-SNE and UMAP, respectively, whereas min_dist influences the compactness of the UMAP embedding. The number of retained principal components determines how much transcriptional information is provided to these algorithms.
+Perplexity and `n_neighbors` control the scale of cellular relationships considered by t-SNE and UMAP, respectively, whereas `min_dist` influences the compactness of the UMAP embedding.
 
-TODO: Discuss the observed differences between the experimental configurations and justify the selected parameters.
+Our sensitivity analyses showed that lower perplexity and smaller neighbourhood sizes tend to produce more fragmented representations, while larger values emphasize broader cellular relationships. Lower values of `min_dist` produce more compact groups, whereas higher values lead to more dispersed structures.
+
+We retained a perplexity of 30, `n_neighbors = 15` and `min_dist = 0.1` as reasonable reference configurations. Furthermore, the explained variance analysis and the comparison of UMAP embeddings obtained using 10, 20, 30 and 50 PCs supported the selection of 30 principal components as a compromise between dimensionality reduction and information retention.
 
 **Does the input representation influence the observed cellular structure?**
 
-Yes. PCA changes the space in which cellular similarities are computed. Although it may reduce noise, it may also discard biologically relevant variability.
+Yes. PCA changes the space in which cellular similarities are computed. Although it may reduce noise and redundancy, it may also discard biologically relevant variability.
 
-TODO: Compare the UMAP embeddings obtained using PCA and HVGs directly, highlighting stable structures and relevant differences.
+The UMAP embeddings obtained using PCA and direct HVG expression both show several separated groups and larger connected structures. However, their spatial arrangement, shape and apparent connectivity differ.
+
+We retain the PCA-based representation because it substantially reduces input dimensionality while preserving several broad structural patterns. Nevertheless, visual similarity alone does not demonstrate that corresponding groups contain the same cells. The effect of the input representation on clustering will be further investigated in Part 5.
 
 **Can the distances between separated groups in a t-SNE or UMAP plot be directly interpreted as biological distances?**
 
-No. Both methods distort distances when projecting high-dimensional data into two dimensions. Although UMAP may preserve some broader relationships better than t-SNE, distances between separated groups cannot be directly interpreted as quantitative measures of biological similarity.
+No. Both methods distort distances when projecting high-dimensional data into two dimensions. Although UMAP aims to preserve some broader structural relationships, distances between separated groups cannot be directly interpreted as quantitative measures of biological similarity.
 
 **Does a visually separated group necessarily correspond to a distinct cell type?**
 
 No. A visually separated group may reflect a distinct cell type, a different cellular state, a developmental stage, technical variability or the selected dimensionality reduction parameters.
 
-Graph-based clustering, marker gene identification and reference-based cell annotation are therefore required to support biological interpretation.
+Graph-based clustering, marker gene identification and reference-based cell annotation will therefore be used to support biological interpretation in the subsequent analyses.
 
 
 ## Part 5 – Graph-based clustering
@@ -1035,6 +1076,11 @@ vcount(g)
 # Number of edges
 ecount(g)
 ```
+The resulting SNN graph contains 6,978 vertices and 257,704 edges, with an average node degree of approximately 73.86.
+
+Although k was set to 10, the number of connections per cell can exceed 10 because the SNN graph captures shared neighbourhood relationships rather than only direct nearest-neighbour connections.
+
+This weighted graph provides the basis for subsequent community detection using Louvain and Leiden.
 
 ### 5.2 Louvain clustering
 
@@ -1059,6 +1105,11 @@ modularity(clust)
 # Visualization
 plotTSNE(sce, colour_by = "Louvain")
 ```
+Louvain clustering identified 19 communities, with cluster sizes ranging from 62 to 806 cells. The resulting modularity was 0.8580, indicating a strong community structure within the SNN graph.
+
+The t-SNE visualization shows several well-separated clusters, while others occupy adjacent or partially overlapping regions. Cluster sizes are heterogeneous, suggesting the presence of both abundant and potentially rare cellular populations.
+
+However, high modularity and visual separation do not necessarily imply biological validity. The robustness of this partition will be investigated by comparing alternative clustering algorithms, neighbourhood sizes and input representations.
 
 ### 5.3 Leiden clustering
 
@@ -1109,9 +1160,16 @@ table(Louvain = sce$Louvain,
 # Comparison using the same embedding
 plotUMAP(sce, colour_by = "Louvain")
 plotUMAP(sce, colour_by = "Leiden")
+# Agreement between Louvain and Leiden
+mclust::adjustedRandIndex(sce$Louvain, sce$Leiden)
 ```
+Both Louvain and Leiden identified 19 clusters, with very similar size distributions. Leiden achieved a slightly higher modularity (0.8591) than Louvain (0.8580).
 
-TODO: Compare the two algorithms in terms of modularity, number of clusters and cellular composition.
+The Adjusted Rand Index (ARI) of 0.9649 indicates strong agreement between the two partitions. The contingency table and UMAP visualizations confirm that most cellular groups are preserved, with the main differences involving the composition of Louvain cluster 5.
+
+These results suggest that the clustering is robust to the choice of algorithm under the current graph configuration.
+
+Louvain is retained as the baseline for subsequent sensitivity analyses, while Leiden remains a candidate for the final partition.
 
 ### 5.4 Sensitivity analysis: effect of the number of neighbours
 
@@ -1212,8 +1270,11 @@ table(Baseline = sce$Louvain,
       k50 = sce$Louvain_k50)
 ```
 
-TODO: Evaluate how neighbourhood size affects graph connectivity, the number and size of clusters, and the stability of cellular groups across configurations.
+Increasing the neighbourhood size substantially increases the number of edges in the SNN graph, from 102,210 at k = 5 to 1,257,613 at k = 50. At the same time, the number of clusters decreases from 20 to 12, indicating a progressively coarser partition.
 
+The UMAP visualizations and contingency tables show that most communities remain relatively stable between k = 5 and k = 10, although some clusters are further subdivided at k = 5. In contrast, larger neighbourhood sizes lead to more substantial merging of communities. For example, baseline clusters 1 and 15 merge completely at k = 20, while baseline clusters 4 and 17 merge completely at k = 50.
+
+We retain k = 10 as a reasonable compromise between graph connectivity and clustering granularity, preserving smaller cellular groups without introducing additional subdivisions. However, the biological relevance of these communities will require further investigation through marker gene identification and cell annotation.
 
 ### 5.5 Comparison of input representations: PCA vs HVGs
 
@@ -1284,9 +1345,15 @@ plotUMAP(sce, colour_by = "Louvain_HVG")
 # Contingency table
 table(PCA = sce$Louvain,
       HVGs = sce$Louvain_HVG)
+# Agreement between PCA-based and HVG-based clustering
+mclust::adjustedRandIndex(sce$Louvain, sce$Louvain_HVG)
 ```
 
-TODO: Identify stable cellular groups and differences in cluster composition, and discuss the influence of PCA on graph-based clustering.
+Both input representations produce 19 clusters, although the graph constructed directly from HVGs contains more edges (301,329 compared with 257,704 for PCA). The smallest cluster contains 62 cells in both configurations, while the largest cluster contains 806 and 827 cells, respectively.
+
+The UMAP visualizations and contingency table reveal substantial agreement between the two partitions, with some differences in cluster composition, particularly for baseline clusters 5 and 6. This agreement is further supported by an Adjusted Rand Index of 0.892.
+
+We retain the PCA-based representation because it substantially reduces dimensionality from 2,000 HVGs to 30 principal components while preserving much of the cellular structure identified through clustering. However, the observed agreement does not establish that either representation is biologically superior.
 
 
 ### 5.6 Selection of the final partition
@@ -1339,13 +1406,20 @@ final_comparison <- data.frame(
 
 print(final_comparison, row.names = FALSE)
 ```
+Based on the sensitivity analyses, we selected Louvain clustering applied to an SNN graph constructed using 30 principal components and k = 10.
+
+This configuration identifies 19 clusters, with sizes ranging from 62 to 806 cells. Smaller neighbourhoods (k = 5) produce a slightly finer partition, whereas larger neighbourhoods (k = 20 and k = 50) progressively merge cellular groups, potentially masking biologically relevant heterogeneity.
+
+The high agreement with Leiden clustering (ARI = 0.965) and with clustering performed directly on HVGs (ARI = 0.892) supports the robustness of the selected configuration to changes in the clustering algorithm and input representation.
+
+Louvain was retained for consistency with the laboratory workflow, given the comparable modularity and clustering granularity obtained with Leiden.
+
+The selected partition represents a compromise between clustering granularity, dimensionality reduction and robustness. Its biological relevance will be further evaluated through marker gene identification and reference-based cell annotation in Part 6.
 
 #### Final partition
 
-TODO: Select and justify the final clustering configuration based on the experimental results obtained in Sections 5.2–5.5.
-
 ```{r final-partition}
-# PROVISIONAL: update after evaluating the results
+# Selected configuration: Louvain, 30 PCs, k = 10
 selected_configuration <- "Louvain"
 
 # Store the selected partition
@@ -1380,11 +1454,13 @@ Modularity-based clustering aims to identify communities with stronger internal 
 
 Neighbourhood size influences clustering granularity, while the clustering algorithm and input representation may affect the number, size and composition of the identified clusters.
 
-TODO: Discuss the observed differences between Louvain and Leiden, the effect of k, and the influence of using PCA coordinates instead of log-normalized HVGs.
+Increasing k from 5 to 50 increased the number of graph edges and reduced the number of clusters from 20 to 12, resulting in progressively coarser partitions.
+
+Louvain and Leiden produced 19 clusters with similar modularity values and high agreement (ARI = 0.965). Using PCA coordinates instead of log-normalized HVGs also preserved the number of clusters, although some differences in cluster composition were observed (ARI = 0.892).
 
 **Why was the final partition selected?**
 
-TODO: Justify the selected partition based on the criteria and experimental results presented in Section 5.6.
+Louvain clustering with 30 principal components and k = 10 was selected as a compromise between dimensionality reduction, clustering granularity and robustness. This configuration identifies 19 clusters, retains potentially relevant small cellular populations and shows high agreement with alternative clustering algorithms and input representations. It is also consistent with the laboratory workflow.
 
 **Does a larger number of clusters necessarily indicate a better clustering?**
 
@@ -1392,15 +1468,11 @@ No. A larger number of clusters may reveal biologically relevant cellular subpop
 
 Marker gene identification and reference-based cell annotation are necessary to further assess the biological relevance of the selected partition.
 
-
 ### 5.8 Save results for downstream analyses
 
 The SingleCellExperiment object containing the dimensionality reduction results and the selected clustering partition is saved for subsequent marker gene identification, cell annotation and cell-cell communication analyses.
 
 ```{r save-clustering-results}
-# Update the selected configuration before saving
-# the definitive results for downstream analyses
-
 save(
   sce,
   top.HVG,
@@ -1409,6 +1481,7 @@ save(
   file = "sce_clustered.RData"
 )
 ```
+
 
 ## Part 6 – Cell-type annotation
 
