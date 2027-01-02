@@ -355,7 +355,7 @@ scores <- computeDoubletDensity(sce)
 sce$DoubletScore <- scores
 calls.default <- doubletThresholding(data.frame(score = scores), method = "griffiths", returnType = "call")
 dbl.calls <- doubletThresholding(data.frame(score=scores),
-     method = "griffiths",p = 0.01,  returnType = "call")
+     method = "griffiths",  returnType = "call")
 summary(dbl.calls)
 sce$doublets <- factor(dbl.calls)
 boxplot(scores + 0.01 ~ sce$doublets, log = "y", ylab = "Doublet density score + 0.01")
@@ -378,7 +378,7 @@ data.frame(passo = c("emptyDrops", "Filtro combinato", "Doublet"),
 
 ### Risposte
 
-Sono segnalati `r n.dbl` doublet (`r perc.dbl`%). Usiamo `p = 0.01` perché con la soglia predefinita verrebbe segnalato il `r round(100 * mean(calls.default == "doublet"), 1)`% delle cellule, molto più del `r round(0.8 * length(calls.default) / 1000, 1)`% circa atteso; la scelta si basa sul tasso atteso e non garantisce le singole classificazioni. Li rimuoviamo perché profili misti possono creare cluster intermedi e falsi segnali di co-espressione. Un punteggio alto **non prova** che si tratti di un doublet: anche cellule in transizione possono averlo, mentre i doublet omotipici sono difficili da individuare.
+
 
 **Effetto sulle analisi successive.** Filtri permissivi lasciano cluster di cellule danneggiate o miste; filtri severi possono eliminare popolazioni vere. Entrambi cambiano size factor, HVG e cluster.
 
@@ -589,8 +589,7 @@ Gli altri passaggi, semi e parametri sono uguali. Il clustering qui è **prelimi
 x <- sce.pre[, !sce.pre$high.mito]   # filtro del laboratorio
 set.seed(1001)
 s.alt <- computeDoubletDensity(x)
-calls.alt <- doubletThresholding(data.frame(score = s.alt), method = "griffiths",
-                                 p = 0.01, returnType = "call")
+calls.alt <- doubletThresholding(data.frame(score = s.alt), method = "griffiths", returnType = "call")
 x <- x[, calls.alt == "singlet"]
 set.seed(1001)
 x <- computeSumFactors(x, clusters = quickCluster(x))
