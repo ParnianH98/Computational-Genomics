@@ -355,7 +355,7 @@ scores <- computeDoubletDensity(sce)
 sce$DoubletScore <- scores
 calls.default <- doubletThresholding(data.frame(score = scores), method = "griffiths", returnType = "call")
 dbl.calls <- doubletThresholding(data.frame(score=scores),
-     method = "griffiths", returnType = "call")
+     method = "griffiths",p = 0.01,  returnType = "call")
 summary(dbl.calls)
 sce$doublets <- factor(dbl.calls)
 boxplot(scores + 0.01 ~ sce$doublets, log = "y", ylab = "Doublet density score + 0.01")
